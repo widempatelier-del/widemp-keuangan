@@ -1773,6 +1773,9 @@ async function quickSync(){
   try{await getToken(false);const fid=lsGet('wp_file_id');if(!fid)return syncNow(false);const v=await fileVer(fid);if(v!==lastVer)syncNow(false);else if(Date.now()-lastFinAt>120000)syncNow(false)}catch(e){if(e&&e.login){needLogin=true;setSync('off','Ketuk untuk masuk Google');render()}}
 }
 setInterval(quickSync,30000);
+/* login Google berakhir ±1 jam: ketukan pertama di mana saja memperbarui login lalu sinkron */
+let lastAutoLogin=0;
+document.addEventListener('click',e=>{if(!clientId()||syncing||navigator.onLine===false||Date.now()-lastAutoLogin<90000)return;loadTok();if(!needLogin&&G.token&&Date.now()<G.exp)return;lastAutoLogin=Date.now();syncNow(true)},true);
 window.addEventListener('focus',quickSync);
 window.addEventListener('beforeunload',e=>{if(isDirty()&&clientId()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')quickSync()});

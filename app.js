@@ -1458,7 +1458,7 @@
     p.firstChild.textContent = (cfg().businessName || 'WA').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   }
   let syncAgain = false;
-  async function runSync(interactive) {
+  async function runSync(interactive, quiet) {
     if (!DS.isConnected()) return;
     if (syncing) { syncAgain = true; return; }
     if (!navigator.onLine) { syncState = { kind: '', text: 'Offline · tersimpan lokal' }; return paintSync(); }
@@ -1468,11 +1468,11 @@
       await DS.sync(all, applyMerged, interactive, { dirty: !!dirtyAt() });
       if (dirtyAt() && dirtyAt() <= startedAt) localStorage.removeItem(DIRTY);
       syncState = { kind: 'ok', text: 'Tersinkron ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
-      if (interactive) toast('Sinkron selesai');
+      if (interactive && !quiet) toast('Sinkron selesai');
     } catch (err) {
       console.warn('sync', err);
       syncState = { kind: 'err', text: /login|Izin/i.test(err.message) ? 'Ketuk untuk sinkron' : 'Gagal sinkron' };
-      if (interactive) toast(err.message);
+      if (interactive && !quiet) toast(err.message);
     } finally { syncing = false; paintSync(); paintPending(); if (syncAgain) { syncAgain = false; setTimeout(() => runSync(false), 50); } if (ui.tab === 'set' || (ui.tab === 'data' && ui.dataSeg === 'set')) render(); }
   }
   const DIRTY = 'wk_dirty_at';
@@ -1483,6 +1483,14 @@
     clearTimeout(syncTimer); syncState = { kind: 'busy', text: 'Menyimpan…' }; paintSync(); syncTimer = setTimeout(() => runSync(false), 250);
   }
   setInterval(() => { if (!document.hidden && DS.isConnected() && DS.hasToken() && navigator.onLine) runSync(false); }, 20000);
+  // Login Google hanya berlaku ±1 jam. Begitu habis, ketukan pertama di mana saja memperbarui login otomatis
+  // (browser hanya mengizinkan jendela login dari ketukan), lalu langsung sinkron — tidak perlu cari tombol.
+  let lastAutoLogin = 0;
+  document.addEventListener('click', (e) => {
+    if (!DS.isConnected() || DS.hasToken() || syncing || !navigator.onLine || Date.now() - lastAutoLogin < 90000) return;
+    if (e.target.closest('#syncPill,#pendingBtn')) return;
+    lastAutoLogin = Date.now(); runSync(true, true);
+  }, true);
   async function driveConnect() {
     const id = ($('#sClient') && $('#sClient').value.trim()) || '';
     if (id) localStorage.setItem(DS.K.client, id);
@@ -1507,11 +1515,11 @@
       (await idbAll()).forEach((r) => R.set(r.id, r));
       await seed();
       const cf = R.get('config');
-      if (cf && cf.cats && !cf.catsV3 && cf.updatedAt > 0) {
+      if (false && cf && cf.cats && !cf.catsV3 && cf.updatedAt > 0) {
         const out = cf.cats.out.slice(); for (const c of ['Pembangunan kantor', 'Cicilan rumah kantor', 'Cicilan hutang']) if (!out.includes(c)) out.splice(Math.max(0, out.length - 1), 0, c);
         await save('config', Object.assign({}, cf, { cats: Object.assign({}, cf.cats, { out }), catsV2: true, catsV3: true }));
       }
-      if (!window.WF_EDITION && cf && cf.updatedAt > 0 && !cf.kasV1) {
+      if (false && !window.WF_EDITION && cf && cf.updatedAt > 0 && !cf.kasV1) {
         const cash = R.get('acc-cash');
         if (cash && !cash.deleted && cash.name === 'Kas tunai') await save('account', Object.assign({}, cash, { name: 'Petty Cash' }));
         if (!R.has('acc-pusat')) await save('account', { id: 'acc-pusat', name: 'Kas Pusat', scope: 'usaha', opening: 0 });

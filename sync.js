@@ -15,7 +15,8 @@
 
   const clientId = () => (LS.getItem(K.client) || '').trim();
   const isConnected = () => LS.getItem(K.on) === '1' && !!clientId();
-  const hasToken = () => !!token && Date.now() < tokenExp;
+  // token dipakai bersama aplikasi Proyek (localStorage yang sama): ambil yang terbaru bila milik kita sudah habis
+  const hasToken = () => { if (!(token && Date.now() < tokenExp)) { try { const t = LS.getItem('wk_tok'), e = Number(LS.getItem('wk_tok_exp')) || 0; if (t && Date.now() < e) { token = t; tokenExp = e; } } catch (err) { /* abaikan */ } } return !!token && Date.now() < tokenExp; };
   const lastSync = () => Number(LS.getItem(K.last)) || 0;
 
   function loadGsi() {
