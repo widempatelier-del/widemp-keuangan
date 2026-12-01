@@ -73,7 +73,7 @@
   const cats = (kind) => (cfg().cats && cfg().cats[kind]) || DEFAULT_CATS[kind];
 
   /* ---------------- UI state ---------------- */
-  const ui = { proj: '', period: (() => { try { return localStorage.getItem('wk_period') || 'm3'; } catch (e) { return 'm3'; } })(), tab: 'dash', pid: null, month: C.monthKey(C.isoDate()), kind: '', q: '', docKind: 'invoice' };
+  const ui = { proj: '', period: (() => { const cm = C.monthKey(C.isoDate()); try { const v = localStorage.getItem('wk_period'); return v && v !== 'm3' && v !== 'm1' ? (/^\d{4}-\d{2}$/.test(v) && v !== cm ? cm : v) : cm; } catch (e) { return cm; } })(), tab: 'dash', pid: null, month: C.monthKey(C.isoDate()), kind: '', q: '', docKind: 'invoice' };
   const view = $('#view'), sheet = $('#sheet');
   const byId = (id) => R.get(id);
 
@@ -91,11 +91,12 @@
     self.PDF_LOGO = cfg().logo || null;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
     const ST = window.Studio;
-    const fn = { dash: vDash, gaji: vGaji, pajak: vPajak, proj: ui.pid ? vProjectDetail : vProjects, cash: vCash, doc: vDocs, set: vSettings, quote: ST ? ST.vQuotes : vDash, data: ST ? ST.vData : vSettings }[ui.tab] || vDash;
+    const fn = { dash: vDash, gaji: vGaji, pajak: vPajak, piutang: vPiutang, hutang: vHutang, laporan: vLaporan, proj: ui.pid ? vProjectDetail : vProjects, cash: vCash, doc: vDocs, set: vSettings, quote: ST ? ST.vQuotes : vDash, data: ST ? ST.vData : vSettings }[ui.tab] || vDash;
     const keepScroll = window.scrollY;
     view.innerHTML = fn();
     window.scrollTo(0, keepScroll);
     paintSync();
+    try { paintChrome(); pmHydrate(); if (ui.tab === 'dash') bindDash(); } catch (err) { console.warn(err); }
   }
 
   const scopeBadge = (a) => (a && a.scope === 'pribadi' ? ' <span class="badge">pribadi</span>' : a && a.scope === 'arsip' ? ' <span class="badge">arsip</span>' : '');
@@ -303,7 +304,7 @@
 
   /* ---------------- Rincian kartu Ringkasan ---------------- */
   function finDrill(k) {
-    const accounts = of('account'), txs = of('tx'), terms = of('term'), { cur } = C.periodRange(ui.period);
+    const accounts = of('account'), txs = of('tx'), terms = of('term'), { cur } = rangeOf(ui.period);
     const U = C.usahaTxs(accounts, txs).sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0));
     const sumOf = (p) => C.projectSummary(p, terms.filter((t) => t.projectId === p.id), txs);
     const projs = of('project').filter((p) => p.status !== 'batal');
@@ -402,52 +403,306 @@
       ${kpi(ICON.wallet, 'Sisa Tagihan', rp(b.remaining), b.billed ? `${rp(b.billed)} sudah ditagih, menunggu bayar` : 'Belum ada yang sedang ditagih', 'remaining')}
     </div>`;
   }
+  /* ================= WIDEMP STUDIO · KEUANGAN ================= */
+  const pad2 = (n) => String(n).padStart(2, '0');
+  function rangeOf(p) {
+    if (/^\d{4}-\d{2}$/.test(p || '')) {
+      const [y, m] = p.split('-').map(Number);
+      const mk = (yy, mm) => { const d = new Date(yy, mm - 1, 1), key = d.getFullYear() + '-' + pad2(d.getMonth() + 1), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        return { start: key + '-01', end: key + '-' + pad2(last), months: [{ key, label: monthName(key) }], label: monthName(key), single: true }; };
+      return { cur: mk(y, m), prev: mk(y, m - 1) };
+    }
+    return C.periodRange(p);
+  }
+  // data aplikasi Proyek (perangkat yang sama) — untuk foto sampul & foto studio
+  let PMC = null, PMT = 0;
+  function pmData() { if (Date.now() - PMT > 4000) { PMT = Date.now(); try { PMC = JSON.parse(localStorage.getItem('widemp_pm_cache') || 'null'); } catch (e) { PMC = null; } } return PMC || {}; }
+  function pmProj(finId) { return (pmData().projects || []).find((x) => x.finId === finId) || null; }
+  function pmCover(finId) {
+    const d = pmData(), p = pmProj(finId); if (!p) return '';
+    if (p.cover) return p.cover;
+    const c = (d.concepts || []).find((x) => x.pid === p.id && (x.photos || []).length); if (c) return c.photos[0];
+    const r = (d.reports || []).filter((x) => x.pid === p.id && (x.photos || []).length).sort((a, b) => (a.date < b.date ? 1 : -1))[0]; return r ? r.photos[0] : '';
+  }
+  const PMIMG = {};
+  function pmBlobGet(id) { return new Promise((res) => { try { const r = indexedDB.open('widemp-proyek-file', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => { try { const q = r.result.transaction('f').objectStore('f').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } }; r.onerror = () => res(null); } catch (e) { res(null); } }); }
+  async function pmUrl(ref) {
+    if (!ref) return ''; if (/^(data:|https?:|blob:)/.test(ref)) return ref; if (PMIMG[ref]) return PMIMG[ref];
+    const local = ref.slice(0, 3) === 'lc:', id = local ? ref : ref.slice(3);
+    let b = await pmBlobGet(id);
+    if (!b && !local && DS.hasToken()) { try { const tok = localStorage.getItem('wk_tok'); const r = await fetch('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media', { headers: { Authorization: 'Bearer ' + tok } }); if (r.ok) b = await r.blob(); } catch (e) { /* abaikan */ } }
+    return b ? (PMIMG[ref] = URL.createObjectURL(b)) : '';
+  }
+  function pmHydrate() { document.querySelectorAll('img[data-pm]').forEach((im) => { const ref = im.getAttribute('data-pm'); im.removeAttribute('data-pm'); pmUrl(ref).then((u) => { if (u) { im.src = u; im.classList.add('ok'); } else im.closest('.kp-img, .kh-img')?.classList.add('noimg'); }); }); }
+  const pmImg = (ref, alt) => ref ? `<img data-pm="${esc(ref)}" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">` : `<span class="ph">${esc((alt || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</span>`;
+
+  const hideAmt = () => { try { return localStorage.getItem('wk_hide') === '1'; } catch (e) { return false; } };
+  const KC = ['#7a5236', '#a77a57', '#c9a27e', '#dcc3a6', '#efe2d2'];
+  const stLabel = { aktif: 'Berjalan', tunda: 'Ditunda', selesai: 'Selesai', batal: 'Batal' };
+  function dchg(cur, prev, goodUp) { const p = C.pctChange(cur, prev); if (p === null) return '<span class="kd mut">—</span>'; const up = p >= 0, good = up === goodUp; return `<span class="kd ${good ? 'up' : 'dn'}">${up ? '↑' : '↓'} ${up ? '+' : '−'}${Math.abs(p).toFixed(1).replace('.', ',')}%</span>`; }
+
+  /* ---- data arus kas per periode ---- */
+  function flowData(r) {
+    const accounts = of('account'), txs = of('tx'), U = C.usahaTxs(accounts, txs), today = C.isoDate();
+    const B = [];
+    if (r.single) {
+      const end = r.end < today || r.start > today ? r.end : today;
+      for (let d = new Date(r.start + 'T00:00'); C.isoDate(d) <= end; d.setDate(d.getDate() + 1)) { const k = C.isoDate(d); B.push({ k, label: String(d.getDate()) + ' ' + C.BULAN[d.getMonth()], s: k, e: k }); }
+    } else r.months.forEach((m) => { const last = new Date(+m.key.slice(0, 4), +m.key.slice(5), 0).getDate(); B.push({ k: m.key, label: m.label.split(' ')[0], s: m.key + '-01', e: m.key + '-' + pad2(last) }); });
+    let ci = 0, co = 0;
+    B.forEach((b) => { const l = U.filter((t) => t.date >= b.s && t.date <= b.e); b.in = l.filter((t) => t.kind === 'in').reduce((s, t) => s + t.amount, 0); b.out = l.filter((t) => t.kind === 'out').reduce((s, t) => s + t.amount, 0); ci += b.in; co += b.out; b.cin = ci; b.cout = co; b.bal = C.balanceAt(accounts, txs, b.e); });
+    return B;
+  }
+  function flowSVG(B, mode) {
+    const W = 680, H = 280, L = 48, R = 14, T = 16, Bt = 30;
+    if (!B.length) return '<div class="empty">Belum ada data.</div>';
+    const vals = mode === 'kum' ? B.flatMap((b) => [b.cin, b.cout]) : B.flatMap((b) => [b.in, b.out, Math.max(0, b.bal)]);
+    const minBal = mode === 'kum' ? 0 : Math.min(0, ...B.map((b) => b.bal)), top = Math.max(0, ...vals), span = Math.max(top, -minBal, 100000);
+    const stepV = niceMax(span / 4), max = Math.max(stepV, Math.ceil(top / stepV) * stepV), lo = minBal < 0 ? -Math.ceil(-minBal / stepV) * stepV : 0;
+    const Y = (v) => T + (H - T - Bt) * (1 - (v - lo) / (max - lo)), n = B.length, cw = (W - L - R) / n, X = (i) => L + cw * i + cw / 2;
+    let g = '';
+    for (let v = lo; v <= max + stepV / 2; v += stepV) g += `<line x1="${L}" y1="${Y(v)}" x2="${W - R}" y2="${Y(v)}" class="gl${v === 0 ? ' z' : ''}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+    const every = Math.max(1, Math.ceil(n / 6));
+    const lab = B.map((b, i) => (i % every === 0 ? `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${esc(b.label)}</text>` : '')).join('');
+    const line = (k) => B.map((b, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(b[k]).toFixed(1)}`).join(' ');
+    let body = '';
+    if (mode === 'kum') {
+      body = `<path d="${line('cin')} L${X(n - 1)},${Y(0)} L${X(0)},${Y(0)}Z" class="ar-in"/><path d="${line('cin')}" class="ln-in"/><path d="${line('cout')}" class="ln-out"/>`;
+    } else {
+      const bw = Math.max(2, Math.min(14, cw * 0.32));
+      body = B.map((b, i) => `<rect x="${X(i) - bw - 1}" y="${Y(b.in)}" width="${bw}" height="${Math.max(0, Y(0) - Y(b.in))}" rx="2" class="b-in" style="--d:${i * 18}ms"/><rect x="${X(i) + 1}" y="${Y(b.out)}" width="${bw}" height="${Math.max(0, Y(0) - Y(b.out))}" rx="2" class="b-out" style="--d:${i * 18}ms"/>`).join('') +
+        `<path d="${line('bal')}" class="ln-bal"/>` + B.map((b, i) => (n <= 14 || i % every === 0 || i === n - 1 ? `<circle cx="${X(i)}" cy="${Y(b.bal)}" r="3.5" class="dt-bal"/>` : '')).join('');
+    }
+    const hit = B.map((b, i) => `<rect x="${X(i) - cw / 2}" y="${T}" width="${cw}" height="${H - T - Bt}" fill="transparent" data-fi="${i}"/>`).join('');
+    return `<div class="kchart"><svg viewBox="0 0 ${W} ${H}" class="kflow ${mode}">${g}${body}${lab}<line class="cur" x1="0" x2="0" y1="${T}" y2="${H - Bt}" style="display:none"/>${hit}</svg><div class="ktip" hidden></div></div>`;
+  }
+  function projFlowSVG(r) {
+    const txs = of('tx').filter((t) => t.projectId && t.date >= r.start && t.date <= r.end);
+    const rows = of('project').map((p) => ({ p, in: txs.filter((t) => t.projectId === p.id && t.kind === 'in').reduce((s, t) => s + t.amount, 0), out: txs.filter((t) => t.projectId === p.id && t.kind === 'out').reduce((s, t) => s + t.amount, 0) })).filter((x) => x.in || x.out).sort((a, b) => b.in - a.in);
+    if (!rows.length) return '<div class="empty">Belum ada transaksi proyek di periode ini.</div>';
+    const max = Math.max(...rows.flatMap((x) => [x.in, x.out]));
+    return `<div class="kpf">${rows.map((x, i) => `<div class="kpf-r click" data-act="open-project" data-id="${x.p.id}" style="--i:${i}"><div class="kpf-n">${esc(x.p.name)}</div><div class="kpf-b"><i class="in" style="--w:${x.in / max * 100}%"></i><i class="out" style="--w:${x.out / max * 100}%"></i></div><div class="kpf-v"><b>${short(x.in)}</b><span>−${short(x.out)}</span></div></div>`).join('')}</div>`;
+  }
+  function donut(r) {
+    const U = C.usahaTxs(of('account'), of('tx')).filter((t) => t.kind === 'out' && t.date >= r.start && t.date <= r.end);
+    const tot = U.reduce((s, t) => s + t.amount, 0), m = {};
+    U.forEach((t) => { const c = t.category || 'Lainnya'; m[c] = (m[c] || 0) + t.amount; });
+    let e = Object.entries(m).sort((a, b) => b[1] - a[1]); if (e.length > 5) e = e.slice(0, 4).concat([['Lainnya', e.slice(4).reduce((s, x) => s + x[1], 0)]]);
+    const Rr = 54, CC = 2 * Math.PI * Rr; let off = 0;
+    const segs = e.map(([c, v], i) => { const len = tot ? v / tot * CC : 0, s = `<circle r="${Rr}" cx="70" cy="70" stroke="${KC[i]}" stroke-dasharray="${len.toFixed(1)} ${(CC - len).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" style="--d:${i * 120}ms"/>`; off += len; return s; }).join('');
+    return `<div class="kdon"><div class="kdon-c"><svg viewBox="0 0 140 140">${tot ? segs : `<circle r="${Rr}" cx="70" cy="70" stroke="var(--line)"/>`}</svg><div class="kdon-t"><b class="hv">${short(tot)}</b><span>Total</span></div></div>
+      <div class="kdon-l">${e.map(([c, v], i) => `<div><i style="background:${KC[i]}"></i><span>${esc(c)}</span><b>${tot ? Math.round(v / tot * 100) : 0}%</b></div>`).join('') || '<div class="muted">Belum ada pengeluaran.</div>'}</div></div>`;
+  }
+  /* ---- kewajiban & jatuh tempo ---- */
+  function dueList() {
+    const today = C.isoDate(), mk = C.monthKey(today), txs = of('tx'), out = [];
+    of('liability').forEach((l) => { const s = C.liabilitySummary(l, txs, mk); if (s.remaining <= 0) return;
+      const day = Math.min(28, Number(l.dueDay) || 5), paidNow = s.monthly ? s.thisMonth >= Math.min(s.monthly, s.remaining) : false;
+      const base = new Date(+today.slice(0, 4), +today.slice(5, 7) - 1 + (paidNow ? 1 : 0), day), due = C.isoDate(base);
+      out.push({ kind: 'liab', id: l.id, name: l.name, amt: s.monthly ? Math.min(s.monthly, s.remaining) : s.remaining, due, note: 'Sisa ' + short(s.remaining) }); });
+    try { const y = today.slice(0, 4), M = taxYear(y).concat(+today.slice(5, 7) === 1 ? taxYear(String(+y - 1)) : []);
+      const tx = M.filter((m) => m.k < mk).map((m) => ({ m, owe: Math.max(0, m.umkmTax - m.pU) + Math.max(0, m.jsSelf - m.pJ) })).filter((x) => x.owe > 0);
+      if (tx.length) out.push({ kind: 'tax', name: tx.length > 1 ? 'Setor pajak ' + tx.length + ' masa' : 'Setor pajak ' + monthName(tx[0].m.k), amt: tx.reduce((s, x) => s + x.owe, 0), due: tx[0].m.due, note: tx.length > 1 ? 'mulai ' + monthName(tx[0].m.k) : 'PPh final' }); } catch (e) { /* abaikan */ }
+    C.piutangList(of('project'), of('term'), txs, today).filter((i) => i.overdue).forEach((i) => out.push({ kind: 'piut', id: i.project.id, name: 'Tagih ' + i.project.name, amt: i.remaining, due: i.term.dueDate, note: i.term.label, inc: true }));
+    return out.map((x) => Object.assign(x, { days: Math.round((new Date(x.due + 'T00:00') - new Date(today + 'T00:00')) / 864e5) })).sort((a, b) => a.days - b.days);
+  }
+  const dayBadge = (d) => `<span class="kday ${d < 0 ? 'late' : d <= 3 ? 'soon' : d <= 7 ? 'mid' : ''}">${d < 0 ? Math.abs(d) + ' hari lewat' : d === 0 ? 'Hari ini' : d + ' hari lagi'}</span>`;
+  function dueRow(x) {
+    const act = x.kind === 'liab' ? `data-act="pay-liab" data-id="${x.id}"` : x.kind === 'tax' ? 'data-act="go-pajak"' : `data-act="open-project" data-id="${x.id}"`;
+    const ic = x.kind === 'liab' ? ICON.wallet : x.kind === 'tax' ? ICON.cal : ICON.up;
+    return `<div class="kdue click" ${act}><span class="kdue-i">${ic}</span><div class="grow"><b>${esc(x.name)}</b><span>Jatuh tempo ${fmtDate(x.due)} · ${esc(x.note)}</span></div><div class="kdue-r"><b class="hv">${rp(x.amt)}</b>${dayBadge(x.days)}</div><span class="chev">›</span></div>`;
+  }
+  function insights(r, T, P) {
+    const L = [], txs = of('tx').filter((t) => t.date >= r.start && t.date <= r.end && !t.deleted);
+    const pc = C.pctChange(T.in, P.in);
+    if (pc !== null) L.push(`Pemasukan ${pc >= 0 ? 'meningkat' : 'turun'} <b>${Math.abs(pc).toFixed(1).replace('.', ',')}%</b> dibanding periode sebelumnya.`);
+    const byP = {}; txs.filter((t) => t.kind === 'in' && t.projectId).forEach((t) => { byP[t.projectId] = (byP[t.projectId] || 0) + t.amount; });
+    const tp = Object.entries(byP).sort((a, b) => b[1] - a[1])[0];
+    if (tp && T.in) L.push(`Proyek <b>${esc(projName(tp[0]))}</b> berkontribusi paling besar (${Math.round(tp[1] / T.in * 100)}% pemasukan).`);
+    const byC = {}; txs.filter((t) => t.kind === 'out').forEach((t) => { byC[t.category || 'Lainnya'] = (byC[t.category || 'Lainnya'] || 0) + t.amount; });
+    const tc = Object.entries(byC).sort((a, b) => b[1] - a[1])[0];
+    if (tc && T.out) L.push(`Pengeluaran terbesar: <b>${esc(tc[0])}</b> (${Math.round(tc[1] / T.out * 100)}%).`);
+    const saldo = C.balanceAt(of('account'), of('tx'), '9999-12-31'), due14 = dueList().filter((x) => !x.inc && x.days <= 14).reduce((s, x) => s + x.amt, 0);
+    if (due14 && saldo < due14) L.push(`<span class="dn">Perhatian:</span> kewajiban 14 hari ke depan ${rp(due14)}, lebih besar dari saldo kas.`);
+    else if (due14) L.push(`Kewajiban 14 hari ke depan ${rp(due14)} — saldo kas cukup.`);
+    if (T.in && T.out) L.push(`Margin laba periode ini <b>${Math.round((T.in - T.out) / T.in * 100)}%</b>.`);
+    return L.length ? L : ['Belum cukup data untuk insight. Catat pemasukan & pengeluaran secara rutin.'];
+  }
+
+  /* ---- Ringkasan (dashboard) ---- */
   function vDash() {
-    const sumOfP = (p) => C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), of('tx'));
     const accounts = of('account'), txs = of('tx'), projects = of('project'), terms = of('term');
-    const today = C.isoDate();
-    const { cur, prev } = C.periodRange(ui.period);
-    const T = C.rangeTotals(accounts, txs, cur), P = C.rangeTotals(accounts, txs, prev);
-    const saldo = C.balanceAt(accounts, txs, '9999-12-31'), saldoPrev = C.balanceAt(accounts, txs, prev.end);
-    const active = projects.filter((p) => p.status === 'aktif');
-    const newP = projects.filter((p) => p.createdAt && C.isoDate(new Date(p.createdAt)) >= cur.start).length;
-    const series = cur.months.map((m) => Object.assign({ label: m.label }, C.monthTotals(accounts, txs, m.key)));
-    const pi = C.piutangList(projects, terms, txs, today), piTotal = pi.reduce((s, i) => s + i.remaining, 0);
-    let unbilled = 0, unbilledN = 0;
-    for (const p of projects) { if (p.status === 'batal') continue; for (const t of sumOfP(p).sched) if (!t.billed && t.remaining > 0) { unbilled += t.remaining; unbilledN++; } }
-    const recent = C.usahaTxs(accounts, txs).sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5);
+    const { cur, prev } = rangeOf(ui.period), T = C.rangeTotals(accounts, txs, cur), P = C.rangeTotals(accounts, txs, prev);
+    const saldo = C.balanceAt(accounts, txs, cur.end), saldoPrev = C.balanceAt(accounts, txs, prev.end), laba = T.in - T.out, labaP = P.in - P.out;
+    const pm = pmData(), heroRef = ((pm.studio || []).find((x) => x.id === 'studio') || {}).hero || projects.map((p) => pmCover(p.id)).find(Boolean) || '';
+    const months = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const k = d.getFullYear() + '-' + pad2(d.getMonth() + 1); months.push([k, monthName(k)]); }
+    const popts = months.reverse().concat([['m3', '3 bulan terakhir'], ['m6', '6 bulan terakhir'], ['y', 'Tahun ini']]);
+    const B = flowData(cur); window._kflow = B;
+    const mode = ui.flowMode || 'arus';
+    const live = projects.filter((p) => p.status === 'aktif' || p.status === 'tunda').sort((a, b) => (a.status === 'tunda') - (b.status === 'tunda'));
     const sumOf = (p) => C.projectSummary(p, terms.filter((t) => t.projectId === p.id), txs);
-    const opts = [['m1', 'Bulan ini'], ['m3', '3 bulan terakhir'], ['m6', '6 bulan terakhir'], ['y', 'Tahun ini']];
+    const dues = dueList().slice(0, 4);
+    const six = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const k = d.getFullYear() + '-' + pad2(d.getMonth() + 1); six.push(Object.assign({ k, l: C.BULAN[d.getMonth()] }, C.monthTotals(accounts, txs, k))); }
+    const sixMax = Math.max(1, ...six.flatMap((x) => [x.in, x.out]));
+    const hv = hideAmt();
     return `
-    <button class="fab" data-act="daily" aria-label="Catat transaksi harian">+</button>
-    <div class="ptitle"><div class="tx"><h1 class="wd-greet">${(window.WDMotion ? WDMotion.greet() : 'Halo')}, <span>${esc((cfg().businessName || 'Widemp').split(' ')[0])}</span></h1><p>Pantau arus kas dan performa proyek dalam satu ruang.</p><div class="rule"></div></div>
-      <label class="period" title="Periode">${ICON.cal}<select id="fPeriod" aria-label="Periode">${opts.map(([k, l]) => `<option value="${k}" ${ui.period === k ? 'selected' : ''}>${k === ui.period ? cur.label : l}</option>`).join('')}</select></label></div>
-    ${(() => { const b = billingTotals(), pc = b.contract ? Math.round(b.received / b.contract * 100) : 0; return `<div class="wd-hero drill" data-act="drill" data-k="saldo"><div class="h-top"><span class="h-tag">Saldo kas usaha</span><span>${active.length} proyek aktif</span></div><div class="h-big wd-count">${rp(saldo)}</div><div class="h-bar"><i data-w="${Math.min(100, pc)}%"></i></div><div class="h-sub"><span>Kontrak terbayar ${pc}% · ${rp(b.received)} dari ${rp(b.contract)}</span><span>Sisa tagihan ${rp(b.remaining)}</span></div><div class="h-act"><button class="h-btn" data-act="daily">+ Catat transaksi</button><button class="h-btn" data-act="go-pajak" style="background:rgba(255,255,255,.2);color:#fff">Pajak bulan ini</button></div></div>`; })()}
-    <div class="grid g4">
-      ${kpi(ICON.up, 'Total Pendapatan', rp(T.in), delta(T.in, P.in, true), 'in')}
-      ${kpi(ICON.cart, 'Pengeluaran', rp(T.out), delta(T.out, P.out, false), 'out')}
-      ${kpi(ICON.wallet, 'Saldo Kas', rp(saldo), delta(saldo, saldoPrev, true), 'saldo')}
-      ${kpi(ICON.layers, 'Proyek Aktif', String(active.length), newP ? `+${newP} proyek baru` : 'Tidak ada proyek baru', 'active')}
+    <section class="khead">
+      <div class="kh-img">${heroRef ? pmImg(heroRef) : ''}</div>
+      <div class="kh-tx"><div class="kcrumb">Keuangan <span>/</span> Ringkasan</div><h1>Keuangan Studio</h1><p>Kelola arus kas, pemasukan, pengeluaran, dan performa keuangan studio.</p></div>
+      <div class="kh-act"><label class="kpill">${ICON.cal}<select id="fPeriod" aria-label="Periode">${popts.map(([k, l]) => opt(k, l, ui.period === k)).join('')}</select></label>
+        <div class="kmenu-w"><button class="kpill dark" data-act="k-export">⤓ Ekspor ▾</button></div></div>
+    </section>
+    <div class="kkpi">
+      <div class="kk main drill" data-act="drill" data-k="saldo"><span class="kk-i">${ICON.wallet}</span><button class="kk-eye" data-act="k-eye" title="${hv ? 'Tampilkan' : 'Sembunyikan'} angka">${hv ? '◡' : '👁'}</button><div><span class="kk-l">Saldo Kas</span><b class="hv">${rp(saldo)}</b>${dchg(saldo, saldoPrev, true)}<small> dari periode lalu</small></div></div>
+      <div class="kk drill" data-act="drill" data-k="in"><span class="kk-i up">${ICON.up}</span><div><span class="kk-l">Pemasukan</span><b class="hv">${rp(T.in)}</b>${dchg(T.in, P.in, true)}</div></div>
+      <div class="kk drill" data-act="drill" data-k="out"><span class="kk-i dn">↓</span><div><span class="kk-l">Pengeluaran</span><b class="hv">${rp(T.out)}</b>${dchg(T.out, P.out, false)}</div></div>
+      <div class="kk"><span class="kk-i">▮▮</span><div><span class="kk-l">Laba Bersih</span><b class="hv ${laba < 0 ? 'neg' : ''}">${rp(laba)}</b><span class="kd mut">Margin <b class="${laba < 0 ? 'dn' : 'up'}">${T.in ? (laba / T.in * 100).toFixed(1).replace('.', ',') : '0'}%</b></span></div></div>
     </div>
-    ${billingCards()}
-    <div class="cols wide" style="margin-top:16px">
-      <div class="panel"><div class="panel-h"><h3>Arus Kas</h3><div class="legend"><span><i style="background:var(--accent)"></i>Pemasukan</span><span><i style="background:#c9c3b8"></i>Pengeluaran</span></div></div>${lineChart(series)}</div>
-      <div class="panel"><div class="panel-h"><h3>Aktivitas Terbaru</h3><button class="linkbtn" data-act="go-cash">Lihat Semua →</button></div>
-        ${recent.length ? `<table class="act"><thead><tr><th>Tanggal</th><th>Proyek</th><th>Kategori</th><th>Nominal</th></tr></thead><tbody>${recent.map((t) => `
-          <tr class="click" data-act="edit-tx" data-id="${t.id}"><td>${fmtDate(t.date)}</td><td>${esc(projName(t.projectId) || t.category || '-')}${projName(t.projectId) ? `<span class="muted-s">${esc(t.category || '')}</span>` : ''}</td>
-          <td><span class="chip ${t.kind}">${t.kind === 'in' ? 'Pemasukan' : 'Pengeluaran'}</span></td><td>${t.kind === 'out' ? '− ' : ''}${rp(t.amount)}</td></tr>`).join('')}</tbody></table>`
-          : '<div class="empty">Belum ada transaksi. Catat dari tab Kas.</div>'}</div>
+    <div class="kgrid2">
+      <section class="kpanel"><div class="kp-h"><h3>Arus Kas</h3><div class="kseg">${[['arus', 'Arus Kas'], ['kum', 'Kumulatif'], ['proj', 'Per Proyek']].map(([k, l]) => `<button data-act="k-flow" data-k="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div><button class="kicon" data-act="k-flowbig" title="Perbesar">⤢</button></div>
+        ${mode !== 'proj' ? `<div class="klg"><span><i class="in"></i>Pemasukan</span><span><i class="out"></i>Pengeluaran</span>${mode === 'arus' ? '<span><i class="bal"></i>Saldo Kas</span>' : ''}</div>` : ''}
+        ${mode === 'proj' ? projFlowSVG(cur) : flowSVG(B, mode)}</section>
+      <section class="kpanel"><div class="kp-h"><h3>Komposisi Pengeluaran</h3><button class="kicon" data-act="drill" data-k="out">⋮</button></div>${donut(cur)}</section>
     </div>
-    <div class="cols">
-      <div class="panel"><div class="panel-h"><h3>Piutang Termin</h3><span class="${piTotal ? 'warn' : 'muted'}" style="font-weight:700">${rp(piTotal)}</span></div>
-        ${unbilled ? `<div class="s muted" style="margin:-4px 0 6px">Belum ditagih: <b style="color:var(--ink)">${rp(unbilled)}</b> dari ${unbilledN} termin</div>` : ''}
-        ${pi.length ? pi.map((i) => `<div class="row click" data-act="open-project" data-id="${i.project.id}"><div class="grow"><div class="t">${esc(i.project.name)} · ${esc(i.term.label)}</div>
-          <div class="s">Jatuh tempo ${fmtDate(i.term.dueDate)} ${i.overdue ? '<span class="badge late">Terlambat</span>' : ''}</div></div><div class="amt">${rp(i.remaining)}</div></div>`).join('') : '<div class="empty">Tidak ada termin yang menunggu pembayaran.</div>'}</div>
-      <div>${liabPanel(true)}<div class="panel"><div class="panel-h"><h3>Proyek Aktif</h3></div>
-        ${active.length ? active.map((p) => { const s = sumOf(p); const pct = s.contract ? Math.min(100, Math.round((s.received / s.contract) * 100)) : 0; return `
-          <div class="row click" data-act="open-project" data-id="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div>
-          <div class="s">Dibayar ${rp(s.received)} dari ${rp(s.contract)} (${pct}%) · progres kerja ${Number(p.progress) || 0}%</div><div class="bar"><i style="width:${pct}%"></i></div></div></div>`; }).join('') : '<div class="empty">Belum ada proyek aktif.</div>'}</div></div>
+    <div class="kquick">
+      <button class="pri" data-act="daily"><i>＋</i><span>Transaksi Baru</span></button>
+      <button data-act="new-invoice"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg><span>Buat Invoice</span></button>
+      <button data-act="k-payliab">${ICON.wallet}<span>Bayar Hutang</span></button>
+      <button data-act="k-nav" data-k="piutang">${ICON.up}<span>Terima Pembayaran</span></button>
+      <button data-act="k-nav" data-k="laporan">${ICON.layers}<span>Laporan Keuangan</span></button>
+    </div>
+    <div class="kgrid3">
+      <section class="kpanel"><div class="kp-h"><h3>Keuangan per Proyek</h3><button class="klink" data-act="k-nav" data-k="proj">Lihat Semua Proyek →</button></div>
+        <div class="kprojs">${live.map((p, i) => { const s = sumOf(p), prog = Math.min(100, Number(p.progress) || 0);
+          return `<article class="kp" style="--i:${i}"><div class="kp-img click" data-act="open-project" data-id="${p.id}">${pmImg(pmCover(p.id), p.name)}<span class="kp-st ${p.status}">✦ ${stLabel[p.status] || p.status}</span></div>
+            <div class="kp-b"><b class="click" data-act="open-project" data-id="${p.id}">${esc(p.name)}</b><span class="kp-l">Realisasi</span><div class="kp-v"><b class="hv">${rp(s.received)}</b><button class="kp-more" data-act="k-pmenu" data-id="${p.id}" aria-label="Menu proyek">•••</button></div>
+            <div class="kp-pr"><span>Progress</span><b>${prog}%</b></div><div class="kp-bar"><i style="--w:${prog}%"></i></div></div></article>`; }).join('') || '<div class="empty">Belum ada proyek berjalan.</div>'}</div></section>
+      <section class="kpanel"><div class="kp-h"><h3>Kewajiban &amp; Jatuh Tempo</h3><button class="klink" data-act="k-nav" data-k="hutang">Lihat Semua →</button></div>
+        ${dues.map(dueRow).join('') || '<div class="empty">Tidak ada kewajiban yang jatuh tempo.</div>'}</section>
+    </div>
+    <div class="kgrid3">
+      <section class="kpanel"><div class="kp-h"><h3>Ringkasan Bulanan</h3><div class="klg"><span><i class="in"></i>Pemasukan</span><span><i class="out"></i>Pengeluaran</span></div></div>
+        <div class="kmon"><div class="kmon-c">${six.map((x, i) => `<div class="kmon-g${x.k === C.monthKey(C.isoDate()) ? ' cur' : ''}" title="${monthName(x.k)}: masuk ${rp(x.in)}, keluar ${rp(x.out)}"><div class="kmon-b"><i class="in" style="--h:${x.in / sixMax * 100}%;--d:${i * 70}ms"></i><i class="out" style="--h:${x.out / sixMax * 100}%;--d:${i * 70 + 35}ms"></i></div><span>${x.l}</span></div>`).join('')}</div>
+        <div class="kmon-s"><div><span class="kk-i up">${ICON.up}</span><div><small>Pemasukan</small><b class="hv">${rp(T.in)}</b></div></div><div><span class="kk-i dn">↓</span><div><small>Pengeluaran</small><b class="hv">${rp(T.out)}</b></div></div><div><span class="kk-i">▮▮</span><div><small>Laba Bersih</small><b class="hv">${rp(laba)}</b></div></div></div></div></section>
+      <section class="kpanel kins"><div class="kp-h"><h3>✦ Insight Keuangan</h3></div>${insights(cur, T, P).map((s) => `<p>${s}</p>`).join('')}</section>
     </div>`;
+  }
+  function bindDash() {
+    const svg = document.querySelector('.kflow'); if (!svg) return;
+    const tip = svg.parentElement.querySelector('.ktip'), cl = svg.querySelector('.cur'), B = window._kflow || [];
+    const show = (i, ev) => { const b = B[i]; if (!b) return; const r = svg.getBoundingClientRect(), hr = ev.target.getBoundingClientRect();
+      tip.innerHTML = `<b>${esc(b.s === b.e ? fmtDate(b.s) : b.label)}</b><div><i class="in"></i>Pemasukan<span>${rp(b.in)}</span></div><div><i class="out"></i>Pengeluaran<span>${rp(b.out)}</span></div><div><i class="bal"></i>Saldo kas<span>${rp(b.bal)}</span></div>`;
+      tip.hidden = false; const x = hr.left - r.left + hr.width / 2; tip.style.left = Math.min(r.width - 210, Math.max(0, x - 105)) + 'px';
+      const vx = +ev.target.getAttribute('x') + +ev.target.getAttribute('width') / 2; cl.setAttribute('x1', vx); cl.setAttribute('x2', vx); cl.style.display = ''; };
+    svg.querySelectorAll('[data-fi]').forEach((h) => { h.addEventListener('mouseenter', (e) => show(+h.dataset.fi, e)); h.addEventListener('click', (e) => show(+h.dataset.fi, e)); });
+    svg.addEventListener('mouseleave', () => { tip.hidden = true; cl.style.display = 'none'; });
+  }
+  function projMenu(id, el) {
+    document.querySelectorAll('.kpop').forEach((x) => x.remove());
+    const p = byId(id), m = document.createElement('div'); m.className = 'kpop';
+    m.innerHTML = [['open-project', '◎', 'Lihat Detail'], ['new-tx', '⊕', 'Catat Transaksi'], ['report', '▤', 'Laporan Proyek'], ['k-rab', '⤓', 'RAB Proyek'], ['k-archive', '▣', p.status === 'selesai' ? 'Aktifkan lagi' : 'Arsipkan']].map(([a, i, l]) => `<button data-act="${a}" data-id="${id}" data-project="${id}"><span>${i}</span>${l}</button>`).join('');
+    document.body.appendChild(m); const r = el.getBoundingClientRect();
+    m.style.top = Math.min(window.innerHeight - 230, r.bottom + 6) + window.scrollY + 'px'; m.style.left = Math.max(8, Math.min(window.innerWidth - 200, r.right - 190)) + 'px';
+    setTimeout(() => document.addEventListener('click', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', off, true); } }, true), 0);
+    m.addEventListener('click', () => setTimeout(() => m.remove(), 0));
+  }
+  function exportMenu(el) {
+    document.querySelectorAll('.kpop').forEach((x) => x.remove());
+    const m = document.createElement('div'); m.className = 'kpop';
+    m.innerHTML = [['cash-report', '▤', 'Laporan kas (PDF)'], ['report-all', '▦', 'Laporan semua proyek (PDF)'], ['k-csv', '⤓', 'Transaksi periode ini (CSV / Excel)'], ['export', '⛁', 'Cadangan data (JSON)']].map(([a, i, l]) => `<button data-act="${a}"><span>${i}</span>${l}</button>`).join('');
+    document.body.appendChild(m); const r = el.getBoundingClientRect();
+    m.style.top = r.bottom + 6 + window.scrollY + 'px'; m.style.left = Math.max(8, Math.min(window.innerWidth - 250, r.right - 240)) + 'px';
+    setTimeout(() => document.addEventListener('click', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('click', off, true); } }, true), 0);
+    m.addEventListener('click', () => setTimeout(() => m.remove(), 0));
+  }
+  function exportCsv() {
+    const { cur } = rangeOf(ui.period), l = of('tx').filter((t) => t.date >= cur.start && t.date <= cur.end).sort((a, b) => a.date.localeCompare(b.date));
+    const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['Tanggal', 'Jenis', 'Kategori', 'Proyek', 'Akun', 'Catatan', 'Jumlah']].concat(l.map((t) => [t.date, t.kind === 'in' ? 'Pemasukan' : 'Pengeluaran', t.category || '', projName(t.projectId), accName(t.accountId), t.note || '', (t.kind === 'out' ? -1 : 1) * t.amount]));
+    const blob = new Blob(['﻿' + rows.map((r) => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Transaksi_' + cur.start + '_' + cur.end + '.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('CSV diunduh — bisa dibuka di Excel');
+  }
+  /* ---- halaman Piutang, Hutang, Laporan ---- */
+  function vPiutang() {
+    const today = C.isoDate(), terms = of('term'), txs = of('tx'); let rows = '', tb = 0, tu = 0, late = 0;
+    of('project').filter((p) => p.status !== 'batal').forEach((p) => C.projectSummary(p, terms.filter((t) => t.projectId === p.id), txs).sched.forEach((t) => {
+      if (t.remaining <= 0) return; t.billed ? tb += t.remaining : tu += t.remaining; const od = t.billed && t.dueDate && t.dueDate < today; if (od) late += t.remaining;
+      rows += `<div class="kdue"><span class="kdue-i">${ICON.up}</span><div class="grow click" data-act="open-project" data-id="${p.id}"><b>${esc(p.name)} · ${esc(t.label)}</b><span>${t.billed ? (od ? '<span class="badge late">Terlambat</span>' : '<span class="badge bill">Sudah ditagih</span>') : '<span class="badge">Belum ditagih</span>'}${t.dueDate ? ' · jatuh tempo ' + fmtDate(t.dueDate) : ''}</span></div>
+        <div class="kdue-r"><b class="hv">${rp(t.remaining)}</b><div class="kbtns">${t.billed ? '' : `<button class="btn sm" data-act="new-invoice" data-term="${t.id}" data-project="${p.id}">Buat invoice</button>`}<button class="btn sm primary" data-act="pay-term" data-id="${t.id}">Terima bayar</button></div></div></div>`; }));
+    return `<div class="ptitle"><div class="tx"><div class="kcrumb">Keuangan <span>/</span> Piutang</div><h1>Piutang Klien</h1><p>Termin yang belum lunas. Buat invoice atau catat pembayaran langsung dari sini.</p></div></div>
+      <div class="kkpi k3"><div class="kk main"><div><span class="kk-l">Total piutang</span><b class="hv">${rp(tb + tu)}</b></div></div><div class="kk"><div><span class="kk-l">Sudah ditagih</span><b class="hv">${rp(tb)}</b>${late ? `<span class="kd dn">${rp(late)} terlambat</span>` : ''}</div></div><div class="kk"><div><span class="kk-l">Belum ditagih</span><b class="hv">${rp(tu)}</b></div></div></div>
+      <section class="kpanel">${rows || '<div class="empty">Semua termin sudah lunas.</div>'}</section>`;
+  }
+  function vHutang() {
+    const d = dueList().filter((x) => !x.inc);
+    return `<div class="ptitle"><div class="tx"><div class="kcrumb">Keuangan <span>/</span> Hutang &amp; Cicilan</div><h1>Hutang &amp; Cicilan</h1><p>Kewajiban rutin, sisa hutang, dan jatuh tempo bulan ini.</p></div><button class="btn primary" data-act="new-liab">+ Kewajiban</button></div>
+      <section class="kpanel"><div class="kp-h"><h3>Jatuh tempo</h3></div>${d.map(dueRow).join('') || '<div class="empty">Tidak ada.</div>'}</section>${liabPanel(false)}`;
+  }
+  function vLaporan() {
+    const pm = new Date(); pm.setDate(1); pm.setMonth(pm.getMonth() - 1);
+    const card = (act, ic, t, s, extra = '') => `<button class="klap" data-act="${act}" ${extra}><span class="kk-i">${ic}</span><b>${t}</b><span>${s}</span></button>`;
+    return `<div class="ptitle"><div class="tx"><div class="kcrumb">Keuangan <span>/</span> Laporan</div><h1>Laporan Keuangan</h1><p>Unduh, cetak, atau bagikan laporan dalam PDF / Excel.</p></div></div>
+      <div class="klaps">${card('cash-report', ICON.wallet, 'Laporan kas', 'Pemasukan, pengeluaran & saldo per periode (PDF)')}${card('report-all', ICON.layers, 'Laporan semua proyek', 'Kontrak, terbayar, sisa tagihan tiap proyek (PDF)')}
+        ${card('k-csv', '⤓', 'Transaksi (Excel/CSV)', 'Semua transaksi periode yang dipilih di Ringkasan')}${card('go-pajak', ICON.cal, 'Pajak', 'Rekap PPh final per masa & jatuh tempo')}${card('export', '⛁', 'Cadangan data', 'Salinan seluruh data (JSON)')}</div>
+      <section class="kpanel"><div class="kp-h"><h3>Laporan per proyek</h3></div>${of('project').filter((p) => p.status !== 'batal').map((p) => `<div class="kdue click" data-act="report" data-id="${p.id}"><span class="kdue-i">▤</span><div class="grow"><b>${esc(p.name)}</b><span>${esc(stLabel[p.status] || p.status)}${p.client ? ' · ' + esc(p.client) : ''}</span></div><span class="chev">›</span></div>`).join('')}</section>
+      <div class="note">Laporan bulan ${monthName(C.monthKey(C.isoDate(pm)))} sudah bisa dibuat lewat <b>Laporan kas</b>.</div>`;
+  }
+  /* ---- menu samping, cari, notifikasi, tombol + ---- */
+  const SIDEK = [['dash', 'Ringkasan', '◉'], ['in', 'Pemasukan', '↗'], ['out', 'Pengeluaran', '↓'], ['piutang', 'Piutang Klien', '◔'], ['hutang', 'Hutang & Cicilan', '▭'], ['cash', 'Cashflow', '〰'], ['proj', 'Proyek & Termin', '▱'], ['doc', 'Invoice & Kwitansi', '▤'], ['quote', 'Penawaran & RAB', '✎'], ['gaji', 'Gaji', '☺'], ['pajak', 'Pajak', '%'], ['laporan', 'Laporan', '▥']];
+  function curNav() { return ui.tab === 'cash' && ui.kind ? ui.kind : ui.tab; }
+  function paintSide() {
+    let s = document.getElementById('kside');
+    if (!s) { s = document.createElement('aside'); s.id = 'kside'; document.body.appendChild(s); }
+    const n = curNav(), ext = (h, ic, l) => `<a class="ks-a" href="proyek/#${h}"><span class="ic">${ic}</span>${l}</a>`;
+    const pm = new Date(); pm.setDate(1); pm.setMonth(pm.getMonth() - 1);
+    s.innerHTML = `<a class="ks-brand" href="#" data-act="go-dash"><img src="assets/logo-mark.png" alt=""><span><b>WIDEMP</b><small>STUDIO</small></span></a>
+      <nav>${ext('ringkasan', '⌂', 'Studio')}${ext('proyek', '▱', 'Proyek')}${ext('konsep', '◇', 'Design')}${ext('produksi', '▦', 'Produksi')}
+      <div class="ks-g open"><div class="ks-gh"><span class="ic">▣</span>Keuangan<span class="chev">⌃</span></div>${SIDEK.map(([k, l, ic]) => `<button class="ks-s${n === k ? ' on' : ''}" data-act="k-nav" data-k="${k}"><span class="ic">${ic}</span>${l}</button>`).join('')}</div>
+      ${ext('waktu', '☺', 'Tim')}<button class="ks-a${ui.tab === 'data' ? ' on' : ''}" data-act="k-nav" data-k="data"><span class="ic">⚙</span>Data &amp; Pengaturan</button></nav>
+      <div class="ks-card"><span>▤</span><b>Laporan ${monthName(C.monthKey(C.isoDate(pm)))}</b><small>sudah bisa dibuat</small><button data-act="cash-report">Lihat Laporan →</button></div>`;
+  }
+  function kNav(k) {
+    ui.pid = null; ui.qid = null; ui.rid = null;
+    if (k === 'in' || k === 'out') { ui.tab = 'cash'; ui.kind = k; }
+    else if (k === 'cash') { ui.tab = 'cash'; ui.kind = ''; }
+    else ui.tab = k;
+    render(); window.scrollTo(0, 0);
+  }
+  function searchSheet() {
+    openSheet(`<div class="sbody"><div style="display:flex;gap:8px;align-items:center">${head('Cari')}<span style="flex:1"></span><button class="btn sm" type="button" data-act="close">Tutup</button></div>
+      <input id="kq" type="search" placeholder="Cari transaksi, proyek, invoice, klien…" autocomplete="off" style="font-size:16px"><div id="kqr" style="margin-top:10px"></div></div>`);
+    const i = document.getElementById('kq'), out = document.getElementById('kqr'); setTimeout(() => i.focus(), 50);
+    i.oninput = () => { const q = i.value.trim().toLowerCase(); if (q.length < 2) { out.innerHTML = '<div class="muted s">Ketik minimal 2 huruf.</div>'; return; }
+      const has = (...a) => a.join(' ').toLowerCase().includes(q);
+      const P = of('project').filter((p) => has(p.name, p.client, p.service)).slice(0, 6), D = of('invoice').concat(of('receipt')).filter((d) => has(d.number, d.billTo, d.from, d.projectLabel)).slice(0, 6);
+      const Tx = of('tx').filter((t) => has(t.note, t.category, projName(t.projectId), String(t.amount))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
+      out.innerHTML = (P.length ? '<div class="dsec">Proyek</div>' + P.map((p) => `<div class="row click" data-act="open-project" data-id="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.client || '')}</div></div></div>`).join('') : '') +
+        (D.length ? '<div class="dsec">Invoice & kwitansi</div>' + D.map((d) => `<div class="row click" data-act="view-doc" data-id="${d.id}"><div class="grow"><div class="t">${esc(d.number || '-')}</div><div class="s">${esc(d.billTo || d.from || '')} · ${esc(d.projectLabel || '')}</div></div></div>`).join('') : '') +
+        (Tx.length ? '<div class="dsec">Transaksi</div>' + Tx.map(txRow).join('') : '') || '<div class="empty">Tidak ditemukan.</div>'; };
+  }
+  function notifs() { return dueList().filter((x) => x.days <= 7); }
+  function notifSheet() { const l = notifs();
+    openSheet(`<div class="sbody"><div style="display:flex;gap:8px;align-items:center">${head('Pemberitahuan')}<span style="flex:1"></span><button class="btn sm" type="button" data-act="close">Tutup</button></div><div class="s muted" style="margin-bottom:8px">Jatuh tempo ≤ 7 hari & yang sudah lewat.</div>${l.map(dueRow).join('') || '<div class="empty">Tidak ada pemberitahuan. 🎉</div>'}</div>`); }
+  function paintChrome() {
+    const top = document.querySelector('header.top .me');
+    if (top && !document.getElementById('kbell')) {
+      const sb = document.createElement('button'); sb.id = 'ksearch'; sb.className = 'ksearch'; sb.type = 'button'; sb.innerHTML = '<span>⌕</span><em>Cari transaksi, proyek, atau laporan…</em><kbd>Ctrl + K</kbd>'; sb.setAttribute('data-act', 'k-search');
+      top.parentElement.insertBefore(sb, top);
+      const b = document.createElement('button'); b.id = 'kbell'; b.className = 'kbell'; b.type = 'button'; b.setAttribute('data-act', 'k-bell'); b.setAttribute('aria-label', 'Pemberitahuan'); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4zM10 20a2 2 0 004 0"/></svg><i></i>';
+      top.insertBefore(b, top.firstChild);
+    }
+    const n = notifs().length, bi = document.querySelector('#kbell i'); if (bi) { bi.textContent = n || ''; bi.style.display = n ? '' : 'none'; }
+    let f = document.getElementById('kfab');
+    if (!f) { f = document.createElement('div'); f.id = 'kfab'; f.innerHTML = `<div class="kfab-m">${[['new-tx', 'in', '↗', 'Pemasukan'], ['new-tx', 'out', '↓', 'Pengeluaran'], ['daily', '', '☰', 'Catat harian (banyak)'], ['new-invoice', '', '▤', 'Buat Invoice']].map(([a, k, i, l]) => `<button data-act="${a}" ${k ? `data-kind="${k}"` : ''}><span>${i}</span>${l}</button>`).join('')}</div><button class="kfab-b" data-act="k-fab" aria-label="Tambah">＋</button>`; document.body.appendChild(f); }
+    f.classList.remove('open');
+    document.body.classList.toggle('hide-amt', hideAmt());
+    paintSide();
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab || (b.dataset.tab === 'more' && !['dash', 'proj', 'doc', 'cash'].includes(ui.tab))));
+  }
+  function moreSheet() {
+    const it = [['quote', '✎', 'Penawaran & RAB'], ['gaji', '☺', 'Gaji'], ['pajak', '%', 'Pajak'], ['piutang', '◔', 'Piutang Klien'], ['hutang', '▭', 'Hutang & Cicilan'], ['laporan', '▥', 'Laporan'], ['in', '↗', 'Pemasukan'], ['out', '↓', 'Pengeluaran'], ['data', '⚙', 'Data & Pengaturan']];
+    openSheet(`<div class="sbody"><div style="display:flex;gap:8px;align-items:center">${head('Semua menu')}<span style="flex:1"></span><button class="btn sm" type="button" data-act="close">Tutup</button></div>
+      <div class="kmore">${it.map(([k, i, l]) => `<button data-act="k-navc" data-k="${k}"><span>${i}</span>${l}</button>`).join('')}<a href="proyek/"><span>⌂</span>Widemp Studio · Proyek</a></div></div>`);
   }
 
   function niceMax(v) {
@@ -568,7 +823,7 @@
     txs.sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt || 0) - (a.updatedAt || 0));
     const u = C.usahaTxs(accounts, txs);
     const inn = u.filter((t) => t.kind === 'in').reduce((s, t) => s + t.amount, 0), out = u.filter((t) => t.kind === 'out').reduce((s, t) => s + t.amount, 0);
-    return `<h2>Kas masuk &amp; keluar</h2>
+    return `<div class="kcrumb" style="margin-top:8px">Keuangan <span>/</span> ${ui.kind === 'in' ? 'Pemasukan' : ui.kind === 'out' ? 'Pengeluaran' : 'Cashflow'}</div><h2>${ui.kind === 'in' ? 'Pemasukan' : ui.kind === 'out' ? 'Pengeluaran' : 'Kas masuk &amp; keluar'}</h2>
     <div class="filters">
       <input type="month" id="fMonth" value="${esc(ui.month)}" aria-label="Bulan">
       <select id="fKind" aria-label="Jenis"><option value="">Semua</option><option value="in" ${ui.kind === 'in' ? 'selected' : ''}>Masuk</option><option value="out" ${ui.kind === 'out' ? 'selected' : ''}>Keluar</option></select>
@@ -581,7 +836,7 @@
     <div style="margin-top:12px">${txs.length ? dayGroups(txs) : '<div class="card empty">Tidak ada transaksi pada filter ini.</div>'}</div>
     <div class="muted" style="font-size:12px;margin-bottom:16px">Akun bertanda “pribadi” atau “arsip” tidak dihitung di total dan saldo.</div>
     ${liabPanel(false)}
-    <button class="fab" data-act="daily" aria-label="Catat transaksi harian">+</button>`;
+`;
   }
 
   /* ----- Pengaturan ----- */
@@ -882,9 +1137,11 @@
   }
 
   /* ---------------- Klik & input ---------------- */
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); searchSheet(); } });
   document.addEventListener('click', async (e) => {
     const tab = e.target.closest('#tabs button');
-    if (tab) { ui.tab = tab.dataset.tab; ui.pid = null; ui.qid = null; ui.rid = null; render(); window.scrollTo(0, 0); return; }
+    if (tab && tab.dataset.tab === 'more') { moreSheet(); return; }
+    if (tab) { ui.kind = ''; ui.tab = tab.dataset.tab; ui.pid = null; ui.qid = null; ui.rid = null; render(); window.scrollTo(0, 0); return; }
     const el = e.target.closest('[data-act]'); if (!el) return;
     const a = el.dataset.act, id = el.dataset.id;
     switch (a) {
@@ -956,6 +1213,20 @@
       case 'sal-del': { const x = byId(id); if (confirm('Hapus penggajian ini? Pengeluaran di Kas ikut terhapus.')) { if (x.txId && byId(x.txId)) await del(x.txId); await del(id); closeSheet(); render(); toast('Dihapus'); } break; }
       case 'sal-pdf': salPdf(byId(id), el); break;
       case 'drill': finDrill(el.dataset.k); break;
+      case 'k-nav': kNav(el.dataset.k); break;
+      case 'k-navc': closeSheet(); kNav(el.dataset.k); break;
+      case 'k-export': e.stopPropagation(); exportMenu(el); break;
+      case 'k-csv': exportCsv(); break;
+      case 'k-eye': e.stopPropagation(); try { localStorage.setItem('wk_hide', hideAmt() ? '0' : '1'); } catch (err) { /* abaikan */ } render(); break;
+      case 'k-flow': ui.flowMode = el.dataset.k; render(); break;
+      case 'k-flowbig': { const r = rangeOf(ui.period).cur; openSheet(`<div class="sbody kbig"><div style="display:flex;gap:8px;align-items:center">${head('Arus kas · ' + esc(r.label))}<span style="flex:1"></span><button class="btn sm" type="button" data-act="close">Tutup</button></div>${(ui.flowMode || 'arus') === 'proj' ? projFlowSVG(r) : flowSVG(window._kflow || [], ui.flowMode || 'arus')}</div>`); break; }
+      case 'k-payliab': { const d = dueList().filter((x) => x.kind === 'liab'); if (d.length === 1) { const l = byId(d[0].id), sm = C.liabilitySummary(l, of('tx'), C.monthKey(C.isoDate())); txForm(null, { kind: 'out', liabilityId: l.id, category: l.category, amount: Math.min(l.monthly || sm.remaining, sm.remaining) }); } else kNav('hutang'); break; }
+      case 'k-pmenu': e.stopPropagation(); projMenu(id, el); break;
+      case 'k-rab': ui.tab = 'quote'; ui.pid = null; render(); toast('Pilih RAB proyek di menu Penawaran & RAB'); break;
+      case 'k-archive': { const p = byId(id); if (p.status === 'selesai') { await save('project', Object.assign({}, p, { status: 'aktif' })); toast('Proyek diaktifkan lagi'); } else if (confirm('Arsipkan proyek "' + p.name + '"? Statusnya menjadi Selesai.')) { await save('project', Object.assign({}, p, { status: 'selesai' })); toast('Proyek diarsipkan'); } render(); break; }
+      case 'k-search': searchSheet(); break;
+      case 'k-bell': notifSheet(); break;
+      case 'k-fab': el.parentElement.classList.toggle('open'); break;
       case 'go-pajak': ui.tab = 'pajak'; ui.pid = null; render(); window.scrollTo(0, 0); break;
       case 'tax-set': taxSetForm(); break;
       case 'tax-proj': taxProjForm(byId(id)); break;
