@@ -87,7 +87,7 @@
 
   /* ---------------- Render ---------------- */
   function render() {
-    $('#biz').textContent = (cfg().businessName || 'Widemp Atelier').toUpperCase();
+    $('#biz').textContent = 'WIDEMP';
     self.PDF_LOGO = cfg().logo || null;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
     const ST = window.Studio;

@@ -6,7 +6,7 @@
   const pref = () => { try { return localStorage.getItem(KEY) || 'light'; } catch (e) { return 'light'; } };
   function apply(t) {
     root.setAttribute('data-theme', t);
-    const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t === 'dark' ? '#0b0b0b' : '#ececeb');
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', t === 'dark' ? '#14100d' : '#f3eee7');
     document.querySelectorAll('.wd-theme').forEach((b) => { b.innerHTML = t === 'dark' ? SUN : MOON; b.title = t === 'dark' ? 'Mode terang' : 'Mode gelap'; });
   }
   const MOON = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/></svg>';
