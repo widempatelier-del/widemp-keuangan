@@ -1273,7 +1273,7 @@ R.pengawasan=()=>{
     ((x.before||[]).length||(x.after||[]).length?'<div class="photos">'+(x.before||[]).map(u=>'<img '+imgAttr(u)+' data-img="'+esc(u)+'" title="Sebelum">').join('')+((x.after||[]).length?'<span class="small mut" style="align-self:center">→ sesudah:</span>'+x.after.map(u=>'<img '+imgAttr(u)+' data-img="'+esc(u)+'" title="Sesudah">').join(''):'')+'</div>':'')+
     '<div class="mact" style="margin-top:6px">'+(x.status==='Terbuka'?'<button class="btn sm" data-fix="'+x.id+'">Sudah diperbaiki</button>':'')+(x.status==='Diperbaiki'?'<button class="btn sm pri" data-cls="'+x.id+'">Verifikasi & tutup</button><button class="btn sm" data-reo="'+x.id+'">Belum OK, buka lagi</button>':'')+'<button class="btn sm ghost" data-edf="'+x.id+'">Edit</button></div></div>'}).join(''):'<div class="mut small">Belum ada temuan. Catat ketidaksesuaian mutu, deviasi dari gambar, atau pelanggaran K3 di sini.</div>')+'</div></div>';
   h+='<div class="card"><h3 style="margin-bottom:6px">Riwayat inspeksi mutu (QC)</h3><div class="list">'+(ins.length?ins.map(x=>{const ok=x.items.filter(i=>i.r==='Sesuai').length,ng=x.items.filter(i=>i.r==='Tidak sesuai').length;
-    return '<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:150px">'+esc(x.tpl)+'</b><span class="tag '+(x.result==='Diterima'?'ok':x.result==='Ditolak'?'bad':'warn')+'">'+esc(x.result)+'</span><button class="btn sm ghost" data-vin="'+x.id+'">Detail</button></div><div class="small mut">'+fD(x.date)+(x.loc?' · '+esc(x.loc):'')+' · '+esc((mem(x.by)||{}).name||'')+' · '+ok+' sesuai, '+ng+' tidak sesuai</div></div>'}).join(''):'<div class="mut small">Belum ada inspeksi. Lakukan inspeksi sebelum pekerjaan tertutup (mis. cek pembesian sebelum dicor).</div>')+'</div></div>';
+    return '<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:150px">'+esc(x.tpl)+'</b><span class="tag '+(x.result==='Diterima'?'ok':x.result==='Ditolak'?'bad':'warn')+'">'+esc(x.result)+'</span><button class="btn sm ghost" data-pin="'+x.id+'" title="Bagikan berita acara (PDF)">Bagikan</button><button class="btn sm ghost" data-vin="'+x.id+'">Detail</button></div><div class="small mut">'+fD(x.date)+(x.loc?' · '+esc(x.loc):'')+' · '+esc((mem(x.by)||{}).name||'')+' · '+ok+' sesuai, '+ng+' tidak sesuai</div></div>'}).join(''):'<div class="mut small">Belum ada inspeksi. Lakukan inspeksi sebelum pekerjaan tertutup (mis. cek pembesian sebelum dicor).</div>')+'</div></div>';
   return h;
 };
 AFTER.pengawasan=()=>{
@@ -1281,6 +1281,7 @@ AFTER.pengawasan=()=>{
   const po=$('#pgOpen');if(po)po.onclick=()=>progForm();
   $$('[data-edf]').forEach(b=>b.onclick=()=>defForm(S.defects.find(x=>x.id===b.dataset.edf)));
   $$('[data-vin]').forEach(b=>b.onclick=()=>inspView(S.insp.find(x=>x.id===b.dataset.vin)));
+  $$('[data-pin]').forEach(b=>b.onclick=()=>inspPdf(S.insp.find(x=>x.id===b.dataset.pin)));
   $$('[data-img]').forEach(i=>i.onclick=()=>viewImg(i.dataset.img));
   $$('[data-fix]').forEach(b=>b.onclick=()=>{const x=S.defects.find(d=>d.id===b.dataset.fix);openForm({title:'Perbaikan: '+x.title,fields:[{k:'files',label:'Foto sesudah perbaikan',type:'file',accept:'image/*',multiple:true},{k:'fixNote',label:'Keterangan perbaikan'}],onSubmit:async v=>{x.after=(x.after||[]).concat(await upAll(v.files));x.fixNote=v.fixNote;if(v.fixNote)x.note=(x.note?x.note+' · ':'')+'Perbaikan: '+v.fixNote;x.status='Diperbaiki';save('Menunggu verifikasi pengawas')}})});
   $$('[data-cls]').forEach(b=>b.onclick=()=>{const x=S.defects.find(d=>d.id===b.dataset.cls);x.status='Ditutup';x.closedDate=today();x.closedBy=me();save('Temuan ditutup')});
@@ -1325,10 +1326,55 @@ function inspForm(){const p=P();const tpls=Object.keys(QC);
 }
 function inspView(x){
   const ov=openModal('<h3>'+esc(x.tpl)+' <span class="tag '+(x.result==='Diterima'?'ok':/Ditolak/.test(x.result)?'bad':'warn')+'">'+esc(x.result)+'</span></h3><div class="small mut">'+fD(x.date)+(x.loc?' · '+esc(x.loc):'')+' · '+esc((mem(x.by)||{}).name||'')+'</div><div class="tw" style="margin-top:8px"><table>'+x.items.map(i=>'<tr><td>'+esc(i.t)+(i.n?'<div class="small mut">'+esc(i.n)+'</div>':'')+'</td><td><span class="tag '+(i.r==='Sesuai'?'ok':i.r==='N/A'?'':'bad')+'">'+esc(i.r)+'</span></td></tr>').join('')+'</table></div>'+(x.note?'<p class="small">'+esc(x.note)+'</p>':'')+(x.photos&&x.photos.length?'<div class="photos">'+x.photos.map(u=>'<img '+imgAttr(u)+' data-img="'+esc(u)+'">').join('')+'</div>':'')+
-    '<div class="mact"><button class="btn danger" id="inDel">Hapus</button><span class="sp"></span><button class="btn" id="inCp">Salin berita acara</button><button class="btn pri" data-close>Tutup</button></div>',true);
+    '<div class="mact"><button class="btn danger" id="inDel">Hapus</button><span class="sp"></span><button class="btn" id="inCp">Salin teks</button><button class="btn pri" id="inPdf">Bagikan PDF</button><button class="btn ghost" data-close>Tutup</button></div>',true);
+  ov.querySelector('#inPdf').onclick=()=>inspPdf(x);
   ov.querySelectorAll('[data-img]').forEach(i=>i.onclick=()=>viewImg(i.dataset.img));
   ov.querySelector('#inCp').onclick=()=>{const p=proj(x.pid);copyText('BERITA ACARA INSPEKSI\nWidemp Atelier – Konsultan Pengawas\n\nProyek: '+p.name+'\nPekerjaan: '+x.tpl+(x.loc?'\nLokasi: '+x.loc:'')+'\nTanggal: '+fD(x.date)+'\nPengawas: '+((mem(x.by)||{}).name||'')+'\n\nHasil pemeriksaan:\n'+x.items.map((i,k)=>(k+1)+'. '+i.t+' – '+i.r+(i.n?' ('+i.n+')':'')).join('\n')+'\n\nKESIMPULAN: '+x.result.toUpperCase()+(x.note?'\nCatatan: '+x.note:'')+'\n\nPengawas,                    Pelaksana,\n\n\n(____________)          (____________)')};
   const d=ov.querySelector('#inDel');d.onclick=()=>{if(d.dataset.c){S.insp=S.insp.filter(i=>i!==x);ov.remove();save('Inspeksi dihapus')}else{d.dataset.c=1;d.textContent='Yakin? Klik lagi'}};
+}
+
+/* ---- bagikan laporan mingguan & berita acara inspeksi sebagai PDF ---- */
+async function photoJpeg(u){try{const src=isGd(u)?await gdUrl(u,true):u;const b=await (await fetch(src)).blob();const bm=await createImageBitmap(b);const s=Math.min(1,1000/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bm.width*s));c.height=Math.max(1,Math.round(bm.height*s));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bm,0,0,c.width,c.height);const jb=await new Promise(r=>c.toBlob(r,'image/jpeg',.78));return{bytes:new Uint8Array(await jb.arrayBuffer()),w:c.width,h:c.height}}catch(e){return null}}
+function kitExtra(k,W){
+  k.para=(t,o)=>{o=o||{};String(t||'').split('\n').forEach(par=>{const ls=W.wrap(par||' ',o.font||'R',o.size||8.6,k.TW);ls.forEach(l=>{k.need(13);k.d.text(l,k.X0,k.y+9,{size:o.size||8.6,font:o.font||'R',color:o.color||k.C.text});k.y+=12})});k.y+=4};
+  k.photos=async(list,cap)=>{const imgs=[];for(const it of list){const j=await photoJpeg(it.u);if(j)imgs.push(Object.assign(j,{c:it.c||''}))}
+    if(!imgs.length)return 0;k.sec(cap||'Dokumentasi foto');const cw=(k.TW-10)/2;let col=0,rowH=0;
+    imgs.forEach(im=>{const h=Math.min(cw*im.h/im.w,200),w=h*im.w/im.h;if(col===0){k.need(h+22)}const x=k.X0+col*(cw+10)+(cw-w)/2;k.d.image(im.bytes,im.w,im.h,x,k.y,w,h);if(im.c)k.d.text(W.wrap(im.c,'R',7,cw)[0],k.X0+col*(cw+10),k.y+h+10,{size:7,color:k.C.gray});rowH=Math.max(rowH,h+18);
+      if(col===1){k.y+=rowH;rowH=0;col=0}else col=1});if(col===1)k.y+=rowH;k.y+=6;return imgs.length};
+  return k;
+}
+async function weekPdf(p,a,t,txt){
+  try{toast('Menyiapkan PDF…');await loadPdfLib();const W=window.WidempPDF;
+    const rs=S.reports.filter(r=>r.pid===p.id&&r.date>=a&&r.date<=t).sort((x,y)=>x.date<y.date?-1:1),ins=S.insp.filter(x=>x.pid===p.id&&x.date>=a&&x.date<=t);
+    const df=S.defects.filter(x=>x.pid===p.id),op=df.filter(x=>x.status!=='Ditutup');
+    const E=evm(p),pl=E?E.pPlan:planAt(p,t),ac=E?E.pProg:progOf(p),dev=Math.round((ac-pl)*10)/10;
+    const k=kitExtra(pdfKit(W,'LAPORAN PENGAWASAN MINGGUAN',p.name+' · '+fD(a)+' – '+fD(t)),W);k.head();
+    k.kv([['Proyek',p.name],['Pemilik',p.client||'-'],['Periode',fD(a)+' – '+fD(t)]]);
+    k.kv([['Rencana kumulatif',pl+'%'],['Realisasi kumulatif',ac+'%'],['Deviasi',(dev>0?'+':'')+dev+'%'],['Tahap berjalan',(curPhase(p)||{}).name||'-']]);
+    if(E){k.sec('Biaya (berbasis RAB)');k.kv([['Biaya terpakai',E.pCost+'%'],['Nilai terpasang',rp(E.EV)],['Biaya aktual',rp(E.AC)],['Selisih',(E.EV-E.AC<0?'Boros ':'Hemat ')+rp(Math.abs(E.EV-E.AC))]])}
+    k.sec('Pekerjaan minggu ini');k.table([{l:'Tanggal',w:1.2},{l:'Pekerjaan',w:4},{l:'Tenaga',w:.8,r:1},{l:'Cuaca',w:1}],rs.length?rs.map(r=>[fD(r.date),(r.work||'-'),String(r.workers||'-'),r.weather||'-']):[['-','Belum ada laporan harian','','']]);
+    k.sec('Inspeksi mutu');k.table([{l:'Pekerjaan',w:3},{l:'Tanggal',w:1.2},{l:'Lokasi',w:1.5},{l:'Hasil',w:1.5}],ins.length?ins.map(x=>[x.tpl,fD(x.date),x.loc||'-',x.result]):[['Tidak ada inspeksi','','','']]);
+    k.sec('Temuan masih terbuka ('+op.length+')');if(op.length)k.table([{l:'Tingkat',w:1},{l:'Temuan',w:4},{l:'Tenggat',w:1.3}],op.map(x=>[x.sev||'-',x.title,x.due?fD(x.due):'-']));else k.para('Tidak ada temuan terbuka.');
+    const kd=rs.filter(r=>r.issues);k.sec('Kendala');k.para(kd.length?kd.map(r=>fD(r.date)+': '+r.issues).join('\n'):'Tidak ada kendala berarti.');
+    if(dev<-5){k.sec('Rekomendasi');k.para('Kontraktor/mandor perlu menyusun rencana percepatan (tambah tenaga/jam kerja).')}
+    const ph=[];rs.forEach(r=>(r.photos||[]).forEach(u=>ph.push({u,c:fD(r.date)+' · laporan harian'})));ins.forEach(x=>(x.photos||[]).forEach(u=>ph.push({u,c:fD(x.date)+' · '+x.tpl})));
+    await k.photos(ph.slice(0,12));
+    k.sign('Konsultan Pengawas','Pemilik / Kontraktor');k.d.text('Widemp Atelier',k.X0+k.TW/4,k.y-6,{size:8,align:'center'});
+    await savePdf(k.finish('Laporan mingguan '+p.name),'Laporan_Mingguan_'+p.name.replace(/[^\w]+/g,'_')+'_'+t+'.pdf');
+  }catch(e){toast('Gagal membuat PDF: '+e.message)}
+}
+async function inspPdf(x){
+  try{toast('Menyiapkan PDF…');await loadPdfLib();const W=window.WidempPDF,p=proj(x.pid)||{name:'-'};
+    const k=kitExtra(pdfKit(W,'BERITA ACARA INSPEKSI',p.name+' · '+fD(x.date)),W);k.head();
+    k.kv([['Proyek',p.name],['Pekerjaan',x.tpl],['Lokasi',x.loc||'-']]);
+    k.kv([['Tanggal',fD(x.date)],['Pengawas',(mem(x.by)||{}).name||'-'],['Kesimpulan',x.result]]);
+    k.sec('Hasil pemeriksaan');k.table([{l:'No',w:.5},{l:'Item pemeriksaan',w:4},{l:'Hasil',w:1.2},{l:'Catatan',w:2.5}],x.items.map((i,n)=>[String(n+1),i.t,i.r,i.n||'']));
+    const ok=x.items.filter(i=>i.r==='Sesuai').length,no=x.items.filter(i=>i.r!=='Sesuai'&&i.r!=='N/A').length;
+    k.sec('Kesimpulan');k.para(x.result.toUpperCase()+' — '+ok+' item sesuai, '+no+' item tidak sesuai.',{font:'B'});if(x.note)k.para(x.note);
+    await k.photos((x.photos||[]).map(u=>({u})).slice(0,10),'Foto inspeksi');
+    k.sign('Pengawas','Pelaksana');k.d.text('Widemp Atelier',k.X0+k.TW/4,k.y-6,{size:8,align:'center'});
+    await savePdf(k.finish('Berita acara inspeksi '+x.tpl),'BA_Inspeksi_'+(x.tpl||'').replace(/[^\w]+/g,'_')+'_'+x.date+'.pdf');
+  }catch(e){toast('Gagal membuat PDF: '+e.message)}
 }
 function weekReport(){
   const p=P(),t=today(),a=addD(t,-6);
@@ -1347,7 +1393,8 @@ function weekReport(){
    '\n\n6. KENDALA\n'+((()=>{const k=rs.filter(r=>r.issues);return k.length?k.map(r=>'   - '+fD(r.date)+': '+r.issues).join('\n'):'   Tidak ada kendala berarti.'})())+
    (co.length?'\n\n7. CHANGE ORDER\n'+co.map(c=>'   - '+c.text.split('\n')[0]+' ('+rp(c.cost)+', '+(c.days||0)+' hari) – '+c.status).join('\n'):'')+
    '\n\n'+(dev<-5?'REKOMENDASI: Kontraktor/mandor perlu menyusun rencana percepatan (tambah tenaga/jam kerja).\n\n':'')+'Hormat kami,\nWidemp Atelier';
-  const ov=openModal('<h3>Laporan pengawasan mingguan</h3><p class="small mut">Bisa diedit sebelum disalin. Kirim ke klien lewat WhatsApp atau tempel ke dokumen.</p><textarea rows="18" id="wkT" style="font-family:ui-monospace,monospace;font-size:12px">'+esc(txt)+'</textarea><div class="mact"><span class="sp"></span><button class="btn ghost" data-close>Tutup</button><a class="btn" id="wkW" target="_blank" rel="noopener">Kirim via WA</a><button class="btn pri" id="wkC">Salin</button></div>',true);
+  const ov=openModal('<h3>Laporan pengawasan mingguan</h3><p class="small mut">Bisa diedit sebelum disalin. Kirim ke klien lewat WhatsApp atau tempel ke dokumen.</p><textarea rows="18" id="wkT" style="font-family:ui-monospace,monospace;font-size:12px">'+esc(txt)+'</textarea><div class="mact"><span class="sp"></span><button class="btn ghost" data-close>Tutup</button><a class="btn" id="wkW" target="_blank" rel="noopener">Kirim teks via WA</a><button class="btn" id="wkC">Salin</button><button class="btn pri" id="wkP">Bagikan PDF</button></div>',true);
+  ov.querySelector('#wkP').onclick=()=>weekPdf(p,a,t);
   const upd=()=>ov.querySelector('#wkW').href='https://wa.me/?text='+encodeURIComponent(ov.querySelector('#wkT').value);upd();ov.querySelector('#wkT').oninput=upd;
   ov.querySelector('#wkC').onclick=()=>copyText(ov.querySelector('#wkT').value);
 }
@@ -1623,7 +1670,7 @@ function pdfKit(W,title,sub){
   k.head=()=>{d.rect(0,0,PW,64,C.cream);d.logo(X0,14,54);d.text(title,X1,30,{font:'B',size:12,align:'right',color:C.dark});d.text(sub,X1,44,{size:8,align:'right',color:C.gray});d.text('Dicetak '+new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}),X1,55,{size:7,align:'right',color:C.gray});k.y=86};
   k.need=h=>{if(k.y+h>PH-46){d.addPage();k.head()}};
   k.sec=t=>{k.y+=8;k.need(40);d.text(t,X0,k.y,{font:'B',size:10.5,color:C.dark});d.line(X0,k.y+5,X1,k.y+5,C.tan,0.8);k.y+=20};
-  k.kv=pairs=>{const cw=TW/pairs.length;k.need(40);pairs.forEach((q,j)=>{const x=X0+j*cw;d.rect(x+2,k.y,cw-4,34,'#ffffff',C.line);W.label(d,q[0],x+8,k.y+11);d.text(q[1],x+8,k.y+25,{font:'B',size:10,color:C.dark})});k.y+=42};
+  k.kv=pairs=>{const cw=TW/pairs.length;k.need(40);pairs.forEach((q,j)=>{const x=X0+j*cw;d.rect(x+2,k.y,cw-4,34,'#ffffff',C.line);W.label(d,q[0],x+8,k.y+11);const ws=W.wrap(String(q[1]),'B',10,cw-16);d.text(ws[0]+(ws.length>1?'…':''),x+8,k.y+25,{font:'B',size:10,color:C.dark})});k.y+=42};
   k.table=(cols,rows)=>{const tot=cols.reduce((s,c)=>s+c.w,0),ws=cols.map(c=>c.w/tot*TW),pad=4,fs=7.8,lh=10;
     const hdr=()=>{d.rect(X0,k.y,TW,16,C.dark);let x=X0;cols.forEach((c,i)=>{d.text(c.l,c.r?x+ws[i]-pad:x+pad,k.y+11,{font:'B',size:7,color:C.white,align:c.r?'right':undefined});x+=ws[i]});k.y+=16};
     k.need(32);hdr();rows.forEach((r,ri)=>{const cells=r.map((v,i)=>W.wrap(String(v==null?'':v),r.bold?'B':'R',fs,ws[i]-pad*2)),h=Math.max(...cells.map(c=>c.length))*lh+6;

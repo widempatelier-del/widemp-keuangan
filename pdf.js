@@ -78,6 +78,11 @@
       this.usesLogo = true;
       return h;
     }
+    /** Foto JPEG (bytes Uint8Array, ukuran asli iw×ih) digambar di x,y selebar w×h */
+    image(bytes, iw, ih, x, y, w, h) {
+      this.imgs = this.imgs || []; const n = this.imgs.push({ bytes, iw, ih });
+      this.ops.push(`q ${f2(w)} 0 0 ${f2(h)} ${f2(x)} ${f2(this.ph - y - h)} cm /Im${n} Do Q`);
+    }
     async build(title) {
       const fonts = await loadFonts();
       const parts = []; let len = 0; const offs = [];
@@ -98,7 +103,8 @@
       const logoN = n, maskN = n + 1; n += 2;
       obj(maskN, stream(`/Type /XObject /Subtype /Image /Width ${LG().w} /Height ${LG().h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, b64(LG().alpha)));
       obj(logoN, stream(`/Type /XObject /Subtype /Image /Width ${LG().w} /Height ${LG().h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask ${maskN} 0 R`, b64(LG().rgb)));
-      const res = `<< /Font << ${keys.map((k) => `/F${k} ${fontRef[k]} 0 R`).join(' ')} >> /XObject << /Logo ${logoN} 0 R >> >>`;
+      const imRefs = (this.imgs || []).map((im, i) => { const k = n++; obj(k, stream(`/Type /XObject /Subtype /Image /Width ${im.iw} /Height ${im.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, im.bytes)); return `/Im${i + 1} ${k} 0 R`; });
+      const res = `<< /Font << ${keys.map((k) => `/F${k} ${fontRef[k]} 0 R`).join(' ')} >> /XObject << /Logo ${logoN} 0 R ${imRefs.join(' ')} >> >>`;
       const kids = [];
       for (const ops of this.pages) {
         const pn = n, cn = n + 1; n += 2; kids.push(pn);
