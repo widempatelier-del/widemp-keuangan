@@ -145,3 +145,24 @@ html[data-theme=dark] .kday.late,html[data-theme=dark] .kday.soon{background:#3d
 }
 @media (max-width:900px){.kkpi>.kk:nth-child(4){grid-column:1/-1;flex-direction:row}}
 .app-keu .ptitle h1{font-weight:800;letter-spacing:-.02em}
+/* RAB spreadsheet */
+.rg-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.rg-st{font-size:12.5px;color:var(--wd-mut)}
+.rg-tip{font-size:12px;color:var(--wd-mut);margin-bottom:8px}
+.rg-wrap{overflow:auto;max-height:70vh;border:1px solid var(--wd-line);border-radius:16px;background:var(--wd-bg2,#fff)}
+table.rg{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:13px}
+table.rg th{position:sticky;top:0;z-index:2;background:linear-gradient(135deg,#8b5e3f,#6f4a31);color:#fff;font-weight:600;padding:8px 6px;text-align:left;white-space:nowrap}
+table.rg td{border-bottom:1px solid var(--wd-line);border-right:1px solid var(--wd-line);padding:0;height:34px;vertical-align:middle}
+table.rg td.rg-n{width:38px;text-align:center;color:var(--wd-mut);font-size:12px;background:var(--k-cream);position:sticky;left:0;z-index:1}
+table.rg input{width:100%;height:34px;border:0!important;border-radius:0!important;background:transparent!important;padding:0 8px!important;font:inherit;font-size:13px!important;color:var(--wd-ink);min-height:0!important;box-shadow:none!important;outline:0}
+table.rg input:focus{background:#fff7e0!important;box-shadow:inset 0 0 0 2px #b4865f!important}html[data-theme=dark] table.rg input:focus{background:#3a2e22!important}
+table.rg input.bad{color:#c0533a;font-weight:700}table.rg input[readonly]{cursor:default}
+table.rg .rg-division{min-width:130px}.rg-room{min-width:130px}.rg-desc{min-width:260px}.rg-spec{min-width:160px}.rg-qty{width:90px}.rg-unit{width:60px}.rg-price{width:120px}.rg-remark{min-width:150px}
+table.rg td.rg-qty input,table.rg td.rg-price input{text-align:right}
+table.rg td.rg-tot{min-width:130px;text-align:right;padding:0 10px;font-weight:600;white-space:nowrap;background:color-mix(in srgb,var(--k-cream) 45%,transparent)}
+table.rg td.rg-x{width:34px;text-align:center}.rg-m{border:0;background:none;cursor:pointer;font-size:16px;color:var(--wd-mut);padding:4px 8px}
+table.rg tfoot td{position:sticky;bottom:0;background:var(--wd-bg2,#fff);padding:6px 10px;text-align:right;font-weight:600;border-top:1px solid var(--wd-line)}
+table.rg tfoot tr:not(:last-child) td{position:static}table.rg tfoot tr.g td{font-size:14.5px;font-weight:800;background:var(--k-cream)}
+table.rg tbody tr:hover td{background-color:color-mix(in srgb,var(--k-cream) 35%,transparent)}
+table.rg th:first-child{position:sticky;left:0;z-index:3}
+table.rg td.rg-desc{position:sticky;left:38px;z-index:1;background:var(--wd-bg2,#fff);box-shadow:2px 0 0 var(--wd-line)}table.rg th:nth-child(2){position:sticky;left:38px;z-index:3}
+table.rg tfoot td:first-child{text-align:left;position:sticky;left:0}
