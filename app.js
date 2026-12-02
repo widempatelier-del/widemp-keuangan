@@ -710,7 +710,7 @@
     }
     const n = notifs().length, bi = document.querySelector('#kbell i'); if (bi) { bi.textContent = n || ''; bi.style.display = n ? '' : 'none'; }
     let f = document.getElementById('kfab');
-    if (!f) { f = document.createElement('div'); f.id = 'kfab'; f.innerHTML = `<div class="kfab-m">${[['new-tx', 'in', '↗', 'Pemasukan'], ['new-tx', 'out', '↓', 'Pengeluaran'], ['daily', '', '☰', 'Catat harian (banyak)'], ['new-invoice', '', '▤', 'Buat Invoice']].map(([a, k, i, l]) => `<button data-act="${a}" ${k ? `data-kind="${k}"` : ''}><span>${i}</span>${l}</button>`).join('')}</div><button class="kfab-b" data-act="k-fab" aria-label="Tambah">＋</button>`; document.body.appendChild(f); }
+    if (!f) { f = document.createElement('div'); f.id = 'kfab'; f.innerHTML = `<div class="kfab-m">${[['new-tx', 'in', '↗', 'Pemasukan'], ['new-tx', 'out', '↓', 'Pengeluaran'], ['daily', '', '☰', 'Catat harian (banyak)'], ['new-invoice', '', '▤', 'Buat Invoice']].map(([a, k, i, l]) => `<button data-act="${a}" ${k ? `data-kind="${k}"` : ''}><span>${i}</span>${l}</button>`).join('')}</div><button class="kfab-b" data-act="k-fab" aria-label="Tambah">＋</button>`; document.body.appendChild(f); f.addEventListener('click', (e) => { if (e.target.closest('.kfab-m button')) setTimeout(() => f.classList.remove('open'), 0); }); }
     f.classList.remove('open');
     document.body.classList.toggle('hide-amt', hideAmt());
     paintSide();
@@ -1243,7 +1243,12 @@
       case 'k-archive': { const p = byId(id); if (p.status === 'selesai') { await save('project', Object.assign({}, p, { status: 'aktif' })); toast('Proyek diaktifkan lagi'); } else if (confirm('Arsipkan proyek "' + p.name + '"? Statusnya menjadi Selesai.')) { await save('project', Object.assign({}, p, { status: 'selesai' })); toast('Proyek diarsipkan'); } render(); break; }
       case 'k-search': searchSheet(); break;
       case 'k-bell': notifSheet(); break;
-      case 'k-fab': el.parentElement.classList.toggle('open'); break;
+      case 'k-fab': {
+        const m = el.parentElement.querySelector('.kfab-m'); m.querySelectorAll('.kfab-ctx').forEach((b) => b.remove());
+        // tombol + milik halaman (RAB baru, Tambah item, Harga baru, dll.) ditaruh paling atas
+        [...view.querySelectorAll('.fab[data-act]')].reverse().forEach((b) => { const n = document.createElement('button'); n.className = 'kfab-ctx'; Object.keys(b.dataset).forEach((k) => { n.dataset[k] = b.dataset[k]; }); n.innerHTML = '<span>＋</span>' + esc(b.getAttribute('aria-label') || 'Tambah'); m.prepend(n); });
+        el.parentElement.classList.toggle('open'); break;
+      }
       case 'go-pajak': ui.tab = 'pajak'; ui.pid = null; render(); window.scrollTo(0, 0); break;
       case 'tax-set': taxSetForm(); break;
       case 'tax-proj': taxProjForm(byId(id)); break;

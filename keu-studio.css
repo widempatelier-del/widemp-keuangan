@@ -166,3 +166,5 @@ table.rg tbody tr:hover td{background-color:color-mix(in srgb,var(--k-cream) 35%
 table.rg th:first-child{position:sticky;left:0;z-index:3}
 table.rg td.rg-desc{position:sticky;left:38px;z-index:1;background:var(--wd-bg2,#fff);box-shadow:2px 0 0 var(--wd-line)}table.rg th:nth-child(2){position:sticky;left:38px;z-index:3}
 table.rg tfoot td:first-child{text-align:left;position:sticky;left:0}
+
+.kfab-m .kfab-ctx{font-weight:700;color:var(--wd-or2,#8a5a3c)}.kfab-m .kfab-ctx span{color:inherit}

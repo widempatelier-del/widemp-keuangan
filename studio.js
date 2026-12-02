@@ -51,7 +51,7 @@
     if (k === 'quote') {
       const list = quotes().filter((q) => !ui.qFilter || q.status === ui.qFilter);
       const st = Object.keys(STATUS).map((s) => `<button data-act="s-qfilter" data-k="${s}" class="${ui.qFilter === s ? 'on in' : ''}">${STATUS[s][0]}</button>`).join('');
-      body = `<div class="seg sm" style="margin-bottom:10px"><button data-act="s-qfilter" data-k="" class="${!ui.qFilter ? 'on in' : ''}">Semua</button>${st}</div>
+      body = `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn primary" data-act="s-new-q">＋ Buat penawaran</button></div><div class="seg sm" style="margin-bottom:10px"><button data-act="s-qfilter" data-k="" class="${!ui.qFilter ? 'on in' : ''}">Semua</button>${st}</div>
       <div class="card">${list.length ? list.map((q) => { const T = S.quoteTotals(q); return `
         <div class="row click" data-act="s-open-q" data-id="${q.id}"><div class="grow"><div class="t">${esc(q.client || 'Tanpa klien')} <span class="badge ${STATUS[q.status || 'draft'][1]}">${STATUS[q.status || 'draft'][0]}</span></div>
         <div class="s">${esc(q.number)} · ${esc(S.TEMPLATES[q.tpl].label)}${q.projectName ? ' · ' + esc(q.projectName) : ''} · ${W.fmtDate(q.date)}</div></div><div class="amt">${rp(T.total)}</div></div>`; }).join('')
@@ -59,7 +59,7 @@
       <button class="fab" data-act="s-new-q" aria-label="Penawaran baru">+</button>`;
     } else {
       const list = rabs();
-      body = `<div class="card">${list.length ? list.map((r) => { const T = S.rabTotals(r); return `
+      body = `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn primary" data-act="s-new-r">＋ Buat RAB baru</button></div><div class="card">${list.length ? list.map((r) => { const T = S.rabTotals(r); return `
         <div class="row click" data-act="s-open-r" data-id="${r.id}"><div class="grow"><div class="t">${esc(r.projectName || 'RAB tanpa nama')}</div>
         <div class="s">${esc(r.client || 'Tanpa klien')} · ${(r.items || []).length} item · ${esc(r.version || 'V1.0')} · ${W.fmtDate(r.date)}</div></div><div class="amt">${rp(T.grand)}</div></div>`; }).join('')
         : '<div class="empty">Belum ada RAB.<br>Ketuk + untuk menyusun RAB pertama.</div>'}</div>
