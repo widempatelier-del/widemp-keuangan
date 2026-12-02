@@ -190,5 +190,27 @@
   }
   const warmup = () => (isConnected() ? loadGsi().catch(() => {}) : Promise.resolve());
 
-  window.DriveSync = { K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, uploadFile, refreshToken, warmup };
+  /* Pustaka harga & AHSP: file terpisah (Database/widemp-ahsp.json) supaya data utama tetap ringan */
+  const LIBN = 'widemp-ahsp.json';
+  async function libFile() {
+    const root = await ensure(FOLDER_NAME, 'application/vnd.google-apps.folder', null, K.folder);
+    const dir = await ensure('Database', 'application/vnd.google-apps.folder', root, 'wk_dir_Database');
+    const q = `name='${LIBN}' and '${dir}' in parents and trashed=false`;
+    return ((await j(`${D}?q=${encodeURIComponent(q)}&fields=files(id,modifiedTime)&spaces=drive`)).files || [])[0] || null;
+  }
+  async function libPull(force) {
+    if (!isConnected() || !hasToken()) return null;
+    const f = await libFile(); if (!f) return null;
+    if (!force && LS.getItem('wk_lib_mt') === f.modifiedTime) return null;
+    const data = JSON.parse(await (await api(`${D}/${f.id}?alt=media`)).text());
+    LS.setItem('wk_lib_mt', f.modifiedTime); return data;
+  }
+  async function libPush(records) {
+    const blob = new Blob([JSON.stringify({ app: 'widemp-keuangan-lib', savedAt: Date.now(), records })], { type: 'application/json' });
+    const id = await uploadFile('Database', LIBN, blob);
+    try { const m = await j(`${D}/${id}?fields=modifiedTime`); LS.setItem('wk_lib_mt', m.modifiedTime); } catch (e) { /* abaikan */ }
+    return id;
+  }
+
+  window.DriveSync = { K, clientId, isConnected, hasToken, lastSync, connect, disconnect, sync, uploadFile, refreshToken, warmup, libPull, libPush };
 })();

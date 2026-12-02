@@ -321,16 +321,18 @@
       ${W.foot()}</form>`);
   }
 
-  function ahspOptions(sel) {
-    const list = W.of('ahsp'), pm = prices();
+  function ahspOptions(sel, q) {
+    const pm = prices(), words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    let list = W.of('ahsp').filter((a) => a.id === sel || words.every((w) => (a.name + ' ' + (a.code || '') + ' ' + (a.division || '')).toLowerCase().includes(w)));
+    const more = list.length > 250; if (more) list = list.filter((a) => a.id === sel).concat(list.filter((a) => a.id !== sel).slice(0, 250));
     const groups = {};
     list.forEach((a) => { const g = (a.group === 'interior' ? 'Interior · ' : '') + (a.division || 'Lain-lain'); (groups[g] = groups[g] || []).push(a); });
-    return Object.keys(groups).sort((a, b) => a.localeCompare(b)).map((g) => `<optgroup label="${esc(g)}">${groups[g].sort((a, b) => a.name.localeCompare(b.name)).map((a) => opt(a.id, `${a.name} (${a.unit}) · ${rp(S.ahspCalc(a, pm).total)}`, a.id === sel)).join('')}</optgroup>`).join('');
+    return Object.keys(groups).sort((a, b) => a.localeCompare(b)).map((g) => `<optgroup label="${esc(g)}">${groups[g].sort((a, b) => a.name.localeCompare(b.name)).map((a) => opt(a.id, `${a.name} (${a.unit}) · ${rp(S.ahspCalc(a, pm).total)}`, a.id === sel)).join('')}</optgroup>`).join('') + (more ? '<option disabled>… ketik kata kunci untuk mempersempit</option>' : '');
   }
   function rItemForm(r, idx) {
     const it = idx >= 0 ? r.items[idx] : { qty: '', division: W.ui.lastDiv || 'Persiapan' };
     W.openSheet(`<form data-form="s-ritem" data-id="${r.id}" data-i="${idx}">${W.head(idx >= 0 ? 'Ubah item RAB' : 'Item RAB baru')}
-      <label>Analisa harga satuan</label><select name="ahspId"><option value="">— manual / lump sum —</option>${ahspOptions(it.ahspId)}</select>
+      <label>Analisa harga satuan</label><input type="search" id="ahQ" placeholder="Cari analisa, mis. plafon gypsum / cat tembok / downlight" autocomplete="off" style="margin-bottom:6px"><select name="ahspId"><option value="">— manual / lump sum —</option>${ahspOptions(it.ahspId)}</select>
       <div class="cols"><div><label>Divisi</label><select name="division">${S.DIVISIONS.map((d) => opt(d, d, d === it.division)).join('')}</select></div><div><label>Satuan</label><input name="unit" value="${esc(it.unit || '')}"></div></div>
       <label>Ruangan / sub bab (opsional)</label><input name="room" list="roomList" value="${esc(it.room != null ? it.room : (idx < 0 ? W.ui.lastRoom || '' : ''))}" placeholder="mis. Kamar Tidur Utama, Dapur" autocomplete="off">
       <datalist id="roomList">${[...new Set((r.items || []).map((x) => (x.room || '').trim()).filter(Boolean).concat(ROOMS))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -412,7 +414,8 @@
     const empty = all.filter((p) => !Number(p.price)).length;
     return `<div class="note" style="margin-top:0">Harga wilayah <b>${esc(cfg().region || cfg().city || 'Cianjur')}</b>${cfg().priceDate ? ' · diperbarui ' + W.fmtDate(cfg().priceDate) : ''}. ${empty ? `<b class="out">${empty} harga belum diisi.</b>` : 'Semua harga sudah terisi.'}</div>
       <div class="filters"><select id="sPk"><option value="">Semua jenis</option>${Object.keys(S.KINDS).map((x) => opt(x, S.KINDS[x], x === k)).join('')}</select><input type="search" id="sDq" placeholder="Cari…" value="${esc(W.ui.dq || '')}"></div>
-      <div class="card">${list.map((p) => `<div class="row click" data-act="s-price" data-id="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${S.KINDS[p.kind] || p.kind} · per ${esc(p.unit)}</div></div>
+      ${list.length > 300 ? `<div class="s muted" style="margin:4px 2px">Menampilkan 300 dari ${list.length} harga — ketik di kolom cari untuk menemukan yang lain.</div>` : ''}
+      <div class="card">${list.slice(0, 300).map((p) => `<div class="row click" data-act="s-price" data-id="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${S.KINDS[p.kind] || p.kind} · per ${esc(p.unit)}</div></div>
         <div class="amt ${Number(p.price) ? '' : 'out'}">${Number(p.price) ? rp(p.price) : 'belum diisi'}</div></div>`).join('') || '<div class="empty">Tidak ada data.</div>'}</div>
       <div class="actions"><button class="btn sm" data-act="s-price-paste">Tempel dari Excel</button><button class="btn sm" data-act="s-price-csv">Ekspor ke Excel (CSV)</button></div>
       <button class="fab" data-act="s-price" aria-label="Harga baru">+</button>`;
@@ -464,7 +467,7 @@
     list.forEach((a) => { (divs[a.division || 'Lain-lain'] = divs[a.division || 'Lain-lain'] || []).push(a); });
     const ord = (d) => { const i = S.DIVISIONS.indexOf(d); return i < 0 ? 99 : i; };
     return `<div class="filters"><select id="sAg"><option value="">Bangunan &amp; interior</option>${opt('bangunan', 'Bangunan / arsitektur', g === 'bangunan')}${opt('interior', 'Interior / furnitur', g === 'interior')}</select><input type="search" id="sDq" placeholder="Cari analisa…" value="${esc(W.ui.dq || '')}"></div>
-      ${Object.keys(divs).sort((a, b) => ord(a) - ord(b)).map((d) => `<div class="sech" style="margin-top:12px"><b>${esc(d)}</b></div><div class="card">${divs[d].sort((a, b) => a.name.localeCompare(b.name)).map((a) => {
+      ${list.length > 400 && !q ? `<div class="s muted" style="margin:6px 2px">${list.length} analisa · ditampilkan 25 per divisi — ketik di kolom cari untuk menemukan yang lain.</div>` : ''}${Object.keys(divs).sort((a, b) => ord(a) - ord(b)).map((d) => `<div class="sech" style="margin-top:12px"><b>${esc(d)}</b> <span class="muted s">${divs[d].length}</span></div><div class="card">${divs[d].sort((a, b) => a.name.localeCompare(b.name)).slice(0, list.length > 400 && !q ? 25 : 1e9).map((a) => {
         const k = S.ahspCalc(a, pm);
         return `<div class="row click" data-act="s-ahsp" data-id="${a.id}"><div class="grow"><div class="t">${esc(a.name)}</div><div class="s">per ${esc(a.unit)} · ${a.source === 'PUPR' ? 'AHSP PUPR' : 'analisa sendiri'} · ${(a.comps || []).length} komponen${k.empties ? ` · <span class="out">${k.empties} harga kosong</span>` : ''}</div></div><div class="amt">${rp(k.total)}</div></div>`; }).join('')}</div>`).join('') || '<div class="card"><div class="empty">Tidak ada analisa.</div></div>'}
       <div class="muted" style="font-size:12px">Koefisien AHSP PUPR (SNI) untuk pekerjaan umum. Analisa bertanda “sendiri” adalah perkiraan awal: cek dan sesuaikan dengan kebiasaan lapangan Anda.</div>
@@ -765,6 +768,7 @@
 
   function input(e) {
     const t = e.target;
+    if (t.id === 'ahQ') { const sel = t.form.ahspId, v = sel.value; clearTimeout(input._a); input._a = setTimeout(() => { sel.innerHTML = '<option value="">— manual / lump sum —</option>' + ahspOptions(v, t.value); if (t.value && !v && sel.options.length > 1) sel.size = Math.min(8, sel.options.length); else sel.removeAttribute('size'); }, 200); return; }
     if (t.id === 'sDq') { W.ui.dq = t.value; clearTimeout(input._t); input._t = setTimeout(() => { W.render(); const q = $('#sDq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); }
     const f = t.form;
     if (f && f.dataset.form === 's-ritem') { if (t.name === 'price') f.dataset.manual = '1'; rItemRefresh(f, false); }
@@ -787,7 +791,7 @@
   const rgVal = (it, k) => k === 'qty' ? (it.qtyExpr || (it.qty !== '' && it.qty != null && Number(it.qty) !== 0 ? nf(it.qty) : '')) : k === 'price' ? (it.price ? money(it.price) : '') : (it[k] || '');
   function rgRow(it, n, lock) {
     const tot = (Number(it.qty) || 0) * (Number(it.price) || 0);
-    return `<tr data-id="${esc(it.id || '')}"><td class="rg-n">${n}</td>${RGC.map(([k]) => k === 'tot' ? `<td class="rg-tot">${tot ? rp(Math.round(tot)) : ''}</td>` : `<td class="rg-${k}"><input data-c="${k}" value="${esc(rgVal(it, k))}"${k === 'division' ? ' list="rgDiv"' : k === 'room' ? ' list="rgRoom"' : ''}${k === 'qty' || k === 'price' ? ' inputmode="decimal"' : ''}${lock ? ' readonly' : ''} autocomplete="off"></td>`).join('')}<td class="rg-x">${lock || !it.id ? '' : `<button type="button" class="rg-m" data-act="s-rg-menu" data-id="${esc(it.id)}" title="Menu baris">⋯</button>`}</td></tr>`;
+    return `<tr data-id="${esc(it.id || '')}"><td class="rg-n">${n}</td>${RGC.map(([k]) => k === 'tot' ? `<td class="rg-tot">${tot ? rp(Math.round(tot)) : ''}</td>` : `<td class="rg-${k}"><input data-c="${k}" value="${esc(rgVal(it, k))}"${k === 'division' ? ' list="rgDiv"' : k === 'room' ? ' list="rgRoom"' : k === 'desc' ? ' list="rgAh"' : ''}${k === 'qty' || k === 'price' ? ' inputmode="decimal"' : ''}${lock ? ' readonly' : ''} autocomplete="off"></td>`).join('')}<td class="rg-x">${lock || !it.id ? '' : `<button type="button" class="rg-m" data-act="s-rg-menu" data-id="${esc(it.id)}" title="Menu baris">⋯</button>`}</td></tr>`;
   }
   function vRabGrid(r) {
     const lock = !!r.final, T = S.rabTotals(r);
@@ -797,6 +801,7 @@
       <button class="btn sm" data-act="s-rg-xlsx">Unduh Excel</button>
       ${lock ? '' : '<label class="btn sm" style="margin:0">Impor Excel<input type="file" id="rgImp" accept=".xlsx" hidden></label>'}</div>
       <div class="rg-tip">Ketik langsung di sel · <b>Enter</b> pindah ke bawah · <b>Tab</b> ke kanan · volume boleh rumus (4*3,5) · <b>tempel (Ctrl+V)</b> banyak baris dari Excel / Google Sheets sekaligus.</div>
+      <datalist id="rgAh">${W.of('ahsp').map((a) => `<option value="${esc(a.name)}">${esc((a.unit || '') + (a.code ? ' · ' + a.code : ''))}</option>`).join('')}</datalist>
       <datalist id="rgDiv">${S.DIVISIONS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
       <datalist id="rgRoom">${[...new Set((r.items || []).map((x) => (x.room || '').trim()).filter(Boolean).concat(ROOMS))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       <div class="rg-wrap"><table class="rg" data-rid="${r.id}"><thead><tr><th>No</th>${RGC.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead>
@@ -826,6 +831,7 @@
       const price = C.parseNum(o.price);
       const it = Object.assign({}, old, { division: (o.division || '').trim() || old.division || 'Lain-lain', room: (o.room || '').trim(), desc: (o.desc || '').trim(), spec: (o.spec || '').trim(), unit: (o.unit || '').trim(), qty: Number.isNaN(qty) ? (old.qty || 0) : qty, qtyExpr: isExpr(o.qty) ? o.qty.trim() : '', price, remark: (o.remark || '').trim() });
       if (old.ahspId && price !== old.price) it.manualPrice = true;
+      if (tr.dataset.ahsp) { const a = W.byId(tr.dataset.ahsp); if (a) { const sn = S.snapshot(a, prices()); it.ahspId = a.id; it.comps = sn.comps; it.manualPrice = price !== sn.price; } delete tr.dataset.ahsp; }
       if (!id) { tr.dataset.id = it.id; const x = tr.querySelector('.rg-x'); if (x) x.innerHTML = `<button type="button" class="rg-m" data-act="s-rg-menu" data-id="${it.id}" title="Menu baris">⋯</button>`; }
       items.push(it);
     });
@@ -915,6 +921,17 @@
     const tr = i.closest('tr'), c = i.dataset.c;
     if (e.key === 'Enter' || (e.key === 'ArrowDown' && !e.altKey)) { e.preventDefault(); let n = e.shiftKey ? tr.previousElementSibling : tr.nextElementSibling; if (!n && !e.shiftKey && !i.readOnly) { rgCommit(); n = tr.nextElementSibling; } rgFocus(n, c); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); rgFocus(tr.previousElementSibling, c); }
+  });
+  // ketik uraian → pilih dari daftar analisa → satuan, harga & divisi terisi otomatis
+  document.addEventListener('change', (e) => {
+    const i = e.target; if (!i.closest || !i.closest('table.rg') || i.dataset.c !== 'desc' || i.readOnly) return;
+    const v = i.value.trim().toLowerCase(); if (!v) return;
+    const a = W.of('ahsp').find((x) => x.name.trim().toLowerCase() === v); if (!a) return;
+    const tr = i.closest('tr'), set = (k, val) => { const el = tr.querySelector(`[data-c=${k}]`); if (el) el.value = val; };
+    const k = S.ahspCalc(a, prices());
+    set('unit', a.unit || ''); set('price', money(k.total)); if (!tr.querySelector('[data-c=division]').value) set('division', S.DIVISIONS.includes(a.division) ? a.division : 'Custom');
+    if (!tr.querySelector('[data-c=qty]').value) { const q = tr.querySelector('[data-c=qty]'); setTimeout(() => q.focus(), 0); }
+    tr.dataset.ahsp = a.id; rgLive(tr); rgQueue(); W.toast('Harga dari analisa: ' + rp(k.total) + ' / ' + (a.unit || ''));
   });
   document.addEventListener('paste', (e) => { const i = e.target; if (i.closest && i.closest('table.rg') && !i.readOnly) rgPaste(e); });
   document.addEventListener('focusout', (e) => { const i = e.target; if (i.dataset && i.dataset.c === 'price' && i.closest('table.rg') && !i.readOnly) { const v = C.parseNum(i.value); i.value = v ? money(v) : ''; } });

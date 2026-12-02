@@ -30,8 +30,11 @@
 
   async function save(type, data) {
     const rec = Object.assign({}, data, { id: data.id || C.uid(), type, updatedAt: Date.now() });
-    R.set(rec.id, rec); await idbPut([rec]); queueSync(); return rec;
+    R.set(rec.id, rec); await idbPut([rec]); queueSync(); if (rec.lib) queueLibPush(); return rec;
   }
+  let libTimer = null, libAt = 0;
+  function queueLibPush(delay = 4000) { clearTimeout(libTimer); libTimer = setTimeout(async () => { try { if (DS.isConnected() && DS.hasToken()) { await DS.libPush(all().filter((r) => r.lib)); toast('Pustaka harga tersimpan di Drive'); } } catch (e) { console.warn('lib push', e); } }, delay); }
+  async function libCheck(force) { if (!force && Date.now() - libAt < 600000) return; libAt = Date.now(); try { const d = await DS.libPull(force); if (d && Array.isArray(d.records)) { const recs = d.records.filter((r) => r && r.id && r.lib); const m = C.mergeRecords(all().filter((r) => r.lib), recs); if (m.toLocal) { await applyMerged(m.records); toast('Pustaka harga diperbarui (' + recs.length + ' data)'); } } } catch (e) { console.warn('lib pull', e); } }
   async function saveMany(list) {
     const now = Date.now();
     const recs = list.map(([type, data], i) => Object.assign({}, data, { id: data.id || C.uid(), type, updatedAt: now + i }));
@@ -1707,7 +1710,7 @@
       if (data.app !== 'widemp-keuangan' || !Array.isArray(data.records)) throw new Error('Bukan file cadangan Widemp');
       const recs = data.records.filter((r) => r && r.id && r.type);
       const m = C.mergeRecords(all(), recs);
-      await applyMerged(m.records); toast(`Impor selesai (${m.toLocal} data diperbarui)`); queueSync();
+      await applyMerged(m.records); toast(`Impor selesai (${m.toLocal} data diperbarui)`); queueSync(); if (recs.some((r) => r.lib)) queueLibPush(500);
     } catch (err) { toast('Impor gagal: ' + err.message); }
   }
 
@@ -1736,7 +1739,8 @@
     syncing = true; syncState = { kind: 'busy', text: 'Menyinkron…' }; paintSync();
     const startedAt = Date.now();
     try {
-      await DS.sync(all, applyMerged, interactive, { dirty: !!dirtyAt() });
+      await DS.sync(() => all().filter((r) => !r.lib), applyMerged, interactive, { dirty: !!dirtyAt() });
+      libCheck(interactive);
       if (dirtyAt() && dirtyAt() <= startedAt) localStorage.removeItem(DIRTY);
       syncState = { kind: 'ok', text: 'Tersinkron ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
       if (interactive && !quiet) toast('Sinkron selesai');
