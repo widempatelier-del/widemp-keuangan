@@ -44,6 +44,20 @@
     const rec = Object.assign({}, R.get(id), { deleted: true, updatedAt: Date.now() });
     R.set(id, rec); await idbPut([rec]); queueSync();
   }
+  // pustaka harga & AHSP bawaan (tanpa overhead/profit) dimuat otomatis sekali per versi di tiap perangkat
+  const LIBV = 'ahsp-cianjur-2026-np1';
+  async function libBundled() {
+    if (window.WF_EDITION || location.protocol === 'file:') return;
+    try { if (localStorage.getItem('wk_libv') === LIBV) return; } catch (e) { return; }
+    try {
+      const res = await fetch('data/pustaka-ahsp.json?v=' + LIBV, { cache: 'no-store' }); if (!res.ok) return;
+      const d = await res.json(), recs = (d.records || []).filter((r) => r && r.id && r.lib);
+      const m = C.mergeRecords(all().filter((r) => r.lib), recs);
+      if (m.toLocal) await applyMerged(m.records);
+      localStorage.setItem('wk_libv', LIBV);
+      if (m.toLocal) toast('Pustaka harga & AHSP Cianjur dimuat (' + recs.length + ' data)');
+    } catch (e) { console.warn('lib bundled', e); }
+  }
   async function applyMerged(records) {
     const changed = [];
     for (const r of records) { const cur = R.get(r.id); if (!cur || (r.updatedAt || 0) > (cur.updatedAt || 0)) { R.set(r.id, r); changed.push(r); } }
@@ -1807,6 +1821,7 @@
       return;
     }
     render();
+    libBundled();
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       const hadSW = !!navigator.serviceWorker.controller; let reloading = false;
       // versi baru terpasang -> muat ulang sekali supaya menu & fitur baru langsung tampil
