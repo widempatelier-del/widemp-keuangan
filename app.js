@@ -108,7 +108,7 @@
     self.PDF_LOGO = cfg().logo || null;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
     const ST = window.Studio;
-    const fn = { dash: vDash, gaji: vGaji, pajak: vPajak, piutang: vPiutang, hutang: vHutang, laporan: vLaporan, proj: ui.pid ? vProjectDetail : vProjects, cash: vCash, doc: vDocs, set: vSettings, quote: ST ? ST.vQuotes : vDash, data: ST ? ST.vData : vSettings }[ui.tab] || vDash;
+    const fn = { dash: vDash, gaji: vGaji, pajak: vPajak, piutang: vPiutang, hutang: vHutang, laporan: vLaporan, proj: ui.pid ? vProjectDetail : vProjects, cash: vCash, doc: vDocs, set: vSettings, quote: ST ? ST.vQuotes : vDash, cf: window.CostFee ? window.CostFee.view : vDash, data: ST ? ST.vData : vSettings }[ui.tab] || vDash;
     const keepScroll = window.scrollY;
     view.innerHTML = fn();
     window.scrollTo(0, keepScroll);
@@ -665,7 +665,7 @@
       <div class="note">Laporan bulan ${monthName(C.monthKey(C.isoDate(pm)))} sudah bisa dibuat lewat <b>Laporan kas</b>.</div>`;
   }
   /* ---- menu samping, cari, notifikasi, tombol + ---- */
-  const SIDEK = [['dash', 'Ringkasan', '◉'], ['in', 'Pemasukan', '↗'], ['out', 'Pengeluaran', '↓'], ['piutang', 'Piutang Klien', '◔'], ['hutang', 'Hutang & Cicilan', '▭'], ['cash', 'Cashflow', '〰'], ['proj', 'Proyek & Termin', '▱'], ['doc', 'Invoice & Kwitansi', '▤'], ['quote', 'Penawaran & RAB', '✎'], ['gaji', 'Gaji', '☺'], ['pajak', 'Pajak', '%'], ['laporan', 'Laporan', '▥']];
+  const SIDEK = [['dash', 'Ringkasan', '◉'], ['in', 'Pemasukan', '↗'], ['out', 'Pengeluaran', '↓'], ['piutang', 'Piutang Klien', '◔'], ['hutang', 'Hutang & Cicilan', '▭'], ['cash', 'Cashflow', '〰'], ['proj', 'Proyek & Termin', '▱'], ['cf', 'Cost & Fee', '◈'], ['doc', 'Invoice & Kwitansi', '▤'], ['quote', 'Penawaran & RAB', '✎'], ['gaji', 'Gaji', '☺'], ['pajak', 'Pajak', '%'], ['laporan', 'Laporan', '▥']];
   function curNav() { return ui.tab === 'cash' && ui.kind ? ui.kind : ui.tab; }
   function paintSide() {
     let s = document.getElementById('kside');
@@ -765,7 +765,7 @@
       const next = s.sched.find((t) => t.remaining > 0);
       const pct = s.contract ? Math.min(100, Math.round((s.received / s.contract) * 100)) : 0;
       return `<div class="card click" data-act="open-project" data-id="${p.id}" style="cursor:pointer">
-        <div class="row" style="border:0;padding:0"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.client || 'Tanpa klien')}</div></div>
+        <div class="row" style="border:0;padding:0"><div class="grow"><div class="t">${esc(p.name)}${p.model === 'costfee' ? ' <span class="badge">Cost + Fee</span>' : ''}</div><div class="s">${esc(p.client || 'Tanpa klien')}</div></div>
         <span class="badge ${p.status === 'aktif' ? 'bill' : ''}">${esc(p.status)}</span></div>
         <div class="s" style="margin-top:8px">Kontrak ${rp(s.contract)} · diterima ${rp(s.received)} · progres kerja ${Number(p.progress) || 0}%</div>
         <div class="bar"><i style="width:${pct}%"></i></div>
@@ -777,6 +777,7 @@
   function vProjectDetail() {
     const p = byId(ui.pid);
     if (!p || p.deleted) { ui.pid = null; return vProjects(); }
+    if (window.CostFee && window.CostFee.isCF(p)) return window.CostFee.projectPage(p);
     const terms = of('term').filter((t) => t.projectId === p.id), allTx = of('tx');
     const s = C.projectSummary(p, terms, allTx), today = C.isoDate();
     const ptx = allTx.filter((t) => t.projectId === p.id).sort((a, b) => b.date.localeCompare(a.date));
@@ -907,7 +908,8 @@
   const head = (t) => `<h3>${t}</h3>`;
   const foot = (extra = '') => `<div class="actions" style="margin-top:16px"><button class="btn primary" type="submit">Simpan</button><button class="btn" type="button" data-act="close">Batal</button>${extra}</div>`;
 
-  function projectForm(p) {
+  function projectForm(p, pre) {
+    const CF = window.CostFee, cfm = (p && p.model === 'costfee') || (pre && pre.model === 'costfee');
     const presets = C.PRESETS.map((x, i) => opt(i, x.name, i === 0)).join('');
     openSheet(`<form data-form="project" data-id="${p ? p.id : ''}">${head(p ? 'Ubah proyek' : 'Proyek baru')}
       <label>Nama proyek</label><input name="name" required value="${esc(p ? p.name : '')}">
@@ -916,8 +918,9 @@
       <label>Alamat klien (opsional)</label><input name="address" value="${esc(p ? p.address : '')}">
       <div class="cols"><div><label>Jenis layanan</label><input name="service" placeholder="mis. Desain + pengawasan" value="${esc(p ? p.service : '')}"></div>
       <div><label>Progres pekerjaan (%)</label><input name="progress" inputmode="numeric" placeholder="0–100" value="${esc(p && p.progress != null ? p.progress : '')}"></div></div>
-      <label>Nilai kontrak (Rp)</label><input name="contract" class="money" inputmode="numeric" required value="${fmtMoneyInput(p ? p.contract : '')}">
-      ${p ? `<label>Status</label><select name="status">${['aktif', 'tunda', 'selesai', 'batal'].map((s) => opt(s, s, p.status === s)).join('')}</select>` : `<label>Skema termin</label><select name="preset">${presets}</select>`}
+      ${CF ? CF.projectFields(p, pre) : ''}
+      <label>Nilai kontrak (Rp)<span class="cf-only" ${cfm ? '' : 'hidden'}> — total management fee</span></label><input name="contract" class="money" inputmode="numeric" value="${fmtMoneyInput(p ? p.contract : '')}">
+      ${p ? `<label>Status</label><select name="status">${['aktif', 'tunda', 'selesai', 'batal'].map((s) => opt(s, s, p.status === s)).join('')}</select>` : `<div class="lump-only" ${cfm ? 'hidden' : ''}><label>Skema termin</label><select name="preset">${presets}</select></div>`}
       <label>Catatan</label><input name="note" value="${esc(p ? p.note : '')}">
       ${foot(p ? '<button class="btn danger" type="button" data-act="del-project" data-id="' + p.id + '">Hapus</button>' : '')}</form>`);
   }
@@ -1080,12 +1083,16 @@
     try {
       if (kind === 'project') {
         const old = id ? byId(id) : null;
-        const p = await save('project', Object.assign({}, old, { id, name: d.name.trim(), client: d.client.trim(), attn: (d.attn || '').trim(), address: (d.address || '').trim(), service: (d.service || '').trim(), progress: Math.max(0, Math.min(100, Math.round(C.parseDec(d.progress)))), contract: C.parseNum(d.contract), note: d.note.trim(), status: d.status || (old && old.status) || 'aktif', createdAt: (old && old.createdAt) || Date.now() }));
-        if (!old) {
+        const cfx = window.CostFee ? window.CostFee.projectData(d, old) : {};
+        if (cfx.model !== 'costfee' && !C.parseNum(d.contract)) return toast('Nilai kontrak belum diisi');
+        const p = await save('project', Object.assign({}, old, cfx, { id, name: d.name.trim(), client: d.client.trim(), attn: (d.attn || '').trim(), address: (d.address || '').trim(), service: (d.service || '').trim(), progress: Math.max(0, Math.min(100, Math.round(C.parseDec(d.progress)))), contract: C.parseNum(d.contract), note: d.note.trim(), status: d.status || (old && old.status) || 'aktif', createdAt: (old && old.createdAt) || Date.now() }));
+        if (!old && cfx.model !== 'costfee') {
           const pcts = C.PRESETS[Number(d.preset) || 0].percents, labels = C.makeTermLabels(pcts);
           for (let i = 0; i < pcts.length; i++) await save('term', { projectId: p.id, no: i + 1, label: labels[i], percent: pcts[i], billed: false, dueDate: '' });
           ui.pid = p.id; history.pushState({ pid: p.id }, '');
         }
+        if (window.CostFee) await window.CostFee.afterProjectSave(p, old);
+        if (!old && cfx.model === 'costfee') { ui.tab = 'proj'; ui.pid = p.id; ui.cft = 'ringkas'; history.pushState({ pid: p.id }, ''); }
       } else if (kind === 'terms') {
         const rows = [...f.querySelectorAll('.termrow')].map((r) => ({ tid: r.dataset.tid, label: r.querySelector('[name=label]').value.trim(), percent: parseFloat(r.querySelector('[name=percent]').value.replace(',', '.')) || 0, due: r.querySelector('[name=due]').value }));
         const sum = rows.reduce((s, r) => s + r.percent, 0);
@@ -1142,6 +1149,9 @@
       } else if (kind === 'account') {
         const old = id ? byId(id) : null;
         await save('account', Object.assign({}, old, { id, name: d.name.trim(), scope: d.scope, opening: C.parseNum(d.opening) }));
+      } else if (window.CostFee && kind.startsWith('cf-')) {
+        const r = await window.CostFee.submit(kind, f, d, id);
+        if (r !== 'done') return;
       } else if (window.Studio) {
         const r = await window.Studio.submit(kind, f, d, id);
         if (r !== 'done') return;
@@ -1195,7 +1205,7 @@
         const split = (s) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
         await save('config', Object.assign({}, cfg(), { id: 'config', cats: { in: split($('#cIn').value), out: split($('#cOut').value) } })); toast('Kategori tersimpan'); break;
       }
-      case 'new-invoice': e.stopPropagation(); invoiceForm(null, { termId: el.dataset.term, projectId: el.dataset.project }); break;
+      case 'new-invoice': e.stopPropagation(); if (window.CostFee && el.dataset.term && !window.CostFee.guardInvoice(el.dataset.term)) break; invoiceForm(null, { termId: el.dataset.term, projectId: el.dataset.project }); break;
       case 'new-receipt': e.stopPropagation(); receiptForm(null, el.dataset.tx ? byId(el.dataset.tx) : null); break;
       case 'view-doc': e.stopPropagation(); docView(byId(id)); break;
       case 'edit-doc': { const r = byId(id); r.type === 'invoice' ? invoiceForm(r) : receiptForm(r); break; }
@@ -1256,7 +1266,7 @@
       case 'drive-connect': driveConnect(); break;
       case 'drive-off': DS.disconnect(); render(); toast('Terputus dari Drive (data lokal tetap ada)'); break;
       case 'export': exportJson(); break;
-      default: if (window.Studio) await window.Studio.click(a, el, e);
+      default: if (window.CostFee && a.startsWith('cf-')) await window.CostFee.click(a, el, e); else if (window.Studio) await window.Studio.click(a, el, e);
     }
   });
   document.addEventListener('input', (e) => {
@@ -1267,11 +1277,13 @@
     if (t.closest('form[data-form=daily]')) updDayTotal();
     if (t.classList.contains('sal-n') && t.form) salRefresh(t.form);
     if (window.Studio) window.Studio.input(e);
+    if (window.CostFee) window.CostFee.input(e);
     if (t.id === 'fQ') { ui.q = t.value; clearTimeout(render._t); render._t = setTimeout(() => { render(); const q = $('#fQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 250); }
   });
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (window.Studio && window.Studio.change(e)) return;
+    if (window.CostFee && window.CostFee.change(e)) return;
     if (t.id === 'fPeriod') { ui.period = t.value; try { localStorage.setItem('wk_period', t.value); } catch (err) { /* abaikan */ } render(); }
     else if (t.classList && t.classList.contains('sal-n') && t.form) salRefresh(t.form);
     else if (t.id === 'salEmp' && t.form && !t.form.dataset.id) { const e = byId(t.value); if (e) { t.form.base.value = fmtMoneyInput(e.base || 0); t.form.allow.value = fmtMoneyInput(e.allow || 0); salRefresh(t.form); } }
@@ -1557,7 +1569,8 @@
     const label = el.textContent; el.disabled = true; el.textContent = 'Menyiapkan…';
     try {
       let blob, name;
-      if (kind === 'cash') { const r = cashRange(); if (!r) throw new Error('Pilih periode dulu'); const dt = cashData(r); blob = await window.LaporanPDF.cashflow(dt, bizInfo(), PDFF); name = `Laporan_Kas_${dt.accountName ? slug(dt.accountName) + '_' : ''}${r.start}_sd_${r.end}.pdf`; }
+      if (kind.startsWith('cf')) { const o = await window.CostFee.report(kind, p); blob = o.blob; name = o.name; }
+      else if (kind === 'cash') { const r = cashRange(); if (!r) throw new Error('Pilih periode dulu'); const dt = cashData(r); blob = await window.LaporanPDF.cashflow(dt, bizInfo(), PDFF); name = `Laporan_Kas_${dt.accountName ? slug(dt.accountName) + '_' : ''}${r.start}_sd_${r.end}.pdf`; }
       else if (kind === 'one') { blob = await window.LaporanPDF.project(reportData(p), bizInfo(), PDFF); name = `Laporan_${slug(p.name)}_${C.isoDate()}.pdf`; }
       else { const r = allReport(); blob = await window.LaporanPDF.allProjects(r.rows, r.tot, bizInfo(), PDFF, C.isoDate()); name = `Rekap_Keuangan_Proyek_${C.isoDate()}.pdf`; }
       const url = URL.createObjectURL(blob);
@@ -1800,6 +1813,8 @@
   window.addEventListener('focus', () => { if (DS.isConnected() && Date.now() - DS.lastSync() > 15000) runSync(false); });
 
   /* ---------------- API untuk modul Studio (penawaran, RAB, database) ---------------- */
+  if (window.CostFee) window.CostFee.init({ R, ui, of, byId, save, del, cfg, bizInfo, openSheet, closeSheet, toast, render, esc, fmtDate, opt, head, foot, fmtMoneyInput, PDFF, DS, txRow, pmData, pmUrl, accountOptions, receiptForm, projectForm,
+    async ensureCat(kind, name) { const c = cfg(), list = cats(kind); if (list.includes(name)) return; const cc = Object.assign({}, c.cats || { in: cats('in'), out: cats('out') }); cc[kind] = list.concat([name]); await save('config', Object.assign({}, R.get('config') || {}, { id: 'config', cats: cc })); } });
   if (window.Studio) window.Studio.init({ R, ui, of, byId, save, del, cfg, bizInfo, openSheet, closeSheet, toast, render, esc, fmtDate, opt, head, foot, fmtMoneyInput, PDFF, DS, vSettings });
 
   /* ---------------- Mulai ---------------- */

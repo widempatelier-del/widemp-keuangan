@@ -166,5 +166,23 @@
     return d.build('Laporan arus kas ' + data.label);
   }
 
-  self.LaporanPDF = { project, allProjects, cashflow };
+  /** laporan umum: { title, sub, heading, meta:[baris], boxes:[[ [label, nilai, warna] ]], sections:[{title, cols, rows, size} | {title, text}], landscape } */
+  function generic(spec, biz, F) {
+    const d = spec.landscape ? new Doc({ w: W.PH, h: W.PW }) : new Doc();
+    const ctx = frame(d, biz, spec.title, spec.sub || '');
+    if (spec.heading) { d.text(spec.heading, ctx.X0, ctx.y + 4, { font: 'B', size: 15, color: COL.dark }); ctx.y += 20; }
+    (spec.meta || []).filter(Boolean).forEach((m) => wrap(m, 'R', 8.5, ctx.X1 - ctx.X0).forEach((l) => { d.text(l, ctx.X0, ctx.y, { size: 8.5, color: COL.gray }); ctx.y += 12; }));
+    if (spec.heading || (spec.meta || []).length) ctx.y += 8;
+    (spec.boxes || []).forEach((b) => boxes(ctx, b));
+    (spec.sections || []).forEach((sc) => {
+      section(ctx, sc.title);
+      if (sc.text) { wrap(sc.text, 'R', 8.5, ctx.X1 - ctx.X0).forEach((l) => { if (ctx.y + 14 > ctx.BOT) ctx.newPage(); d.text(l, ctx.X0, ctx.y + 6, { size: 8.5, color: COL.text }); ctx.y += 12; }); ctx.y += 14; }
+      else if (sc.rows && sc.rows.length) table(ctx, sc.cols, sc.rows, { size: sc.size });
+      else { d.text('Belum ada data.', ctx.X0, ctx.y + 6, { size: 8.5, color: COL.gray }); ctx.y += 24; }
+    });
+    ctx.footer();
+    return d.build(spec.title);
+  }
+
+  self.LaporanPDF = { project, allProjects, cashflow, generic };
 })();

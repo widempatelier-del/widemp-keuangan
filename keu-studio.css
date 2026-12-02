@@ -168,3 +168,34 @@ table.rg td.rg-desc{position:sticky;left:38px;z-index:1;background:var(--wd-bg2,
 table.rg tfoot td:first-child{text-align:left;position:sticky;left:0}
 
 .kfab-m .kfab-ctx{font-weight:700;color:var(--wd-or2,#8a5a3c)}.kfab-m .kfab-ctx span{color:inherit}
+
+/* ---- Cost & Fee ---- */
+.cf-kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cf-kpi .kk{cursor:pointer}
+.cf-kpi .kk b{font-size:clamp(15px,1.6vw,20px)}
+@media(max-width:900px){.cf-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cfb{display:flex;flex-direction:column;gap:12px}
+.cfb-r{cursor:pointer}
+.cfb-l{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;margin-bottom:5px}
+.cfb-l span{opacity:.65;white-space:nowrap}
+.cfb-t{position:relative;height:12px;border-radius:7px;background:rgba(122,82,54,.06);overflow:hidden}
+.cfb-t i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;transition:width .5s}
+.cfb-t i.b{background:#e8dccd}.cfb-t i.e{background:#d6bfa3}.cfb-t i.v{background:#b0805a}.cfb-t i.a{background:#7a5236;top:3px;bottom:3px}
+.cfb-t i.a.over{background:#a4553a}
+.cf-svg{width:100%;height:auto;color:var(--wd-ink,#3a2a1e);display:block}
+.cf-tabs{overflow-x:auto;flex-wrap:nowrap}
+.cf-tabs button{white-space:nowrap;flex:1 0 auto}
+.cf-t{width:100%;border-collapse:collapse;font-size:13px}
+.cf-t th,.cf-t td{padding:8px 6px;border-bottom:1px solid var(--wd-line,#e8e0d6);text-align:left;vertical-align:middle}
+.cf-t th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;opacity:.65;font-weight:600}
+.cf-t .num{text-align:right;white-space:nowrap}
+.cf-t tfoot td{border-bottom:0}
+.cf-att{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.stat.click{cursor:pointer}
+form[data-form=cf-ms] .termrow{grid-template-columns:1fr 70px 140px auto}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px}
+.chk input{width:auto;margin:0}
+.cf-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+@media(max-width:1000px){.cf-g3{grid-template-columns:1fr}}
+.cf-kpi .kk{grid-column:auto!important;grid-row:auto!important}
+@media(max-width:600px){.cf-svg{min-height:200px}.cf-kpi .kk b{font-size:15px}}
