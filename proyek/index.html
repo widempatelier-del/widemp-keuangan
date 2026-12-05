@@ -122,6 +122,21 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .okbox{background:var(--okb);color:#1d5236;border-radius:9px;padding:8px 10px;font-size:12px;margin:8px 0}
 /* modal */
 .ov{position:fixed;inset:0;background:rgba(20,18,15,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto}
+.vh{margin:16px 0 6px;font-size:14px}
+.vck{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#eee);font-size:13px}
+.vck .vck-n{grid-column:1/-1;font-size:12px;padding:6px 8px}
+.vck-b{display:flex;gap:4px;flex-wrap:wrap}
+.vck-b label{border:1px solid var(--line,#ddd);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;margin:0;display:inline-flex;align-items:center}
+.vck-b label input{display:none}
+.vck-b label.on{background:var(--acc,#7a5236);border-color:var(--acc,#7a5236);color:#fff}
+.vfol .vck{grid-template-columns:1fr}
+.vstg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.vstg .chip{border:1px solid var(--line,#ddd);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;margin:0;display:inline-flex;align-items:center;gap:4px}
+.vstg .chip input{display:none}
+.vstg .chip.on{background:rgba(122,82,54,.12);border-color:var(--acc,#7a5236);font-weight:600}
+.vsigs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.vsigs{grid-template-columns:1fr}}
+.vsig canvas,.vsig img.vsig-old{width:100%;height:auto;aspect-ratio:600/220;border:1px dashed var(--line,#ccc);border-radius:10px;background:#fff;display:block}
 .md{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:560px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .md.wide{max-width:980px}
 .md h3{margin-bottom:12px}
@@ -383,11 +398,11 @@ function loadState(){
 S=null;
 if(!S){const c=lsGet('widemp_pm_cache');if(c){try{S=JSON.parse(c)}catch(e){}}}
 if(!S)S=seed();
-['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio','visits'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
 
 /* ========== penyimpanan lokal + sinkron Google Drive (login sama dengan aplikasi keuangan) ========== */
 let mode='ready';
-const COLS=['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio'];
+const COLS=['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio','visits'];
 function setSync(cls,txt){const d=$('#sdot'),t=$('#stxt');if(d)d.className='dot '+cls;if(t)t.textContent=txt}
 let syncT=null;
 function save(msg){
@@ -464,7 +479,7 @@ function merge3(base,loc,rem){
 }
 const sameData=(a,b)=>COLS.every(k=>JSON.stringify(a[k]||[])===JSON.stringify(b[k]||[]))&&JSON.stringify(a.finIgnore||[])===JSON.stringify(b.finIgnore||[]);
 function dedupeFin(o){
-  const KIDS=['tasks','docs','rab','pos','terms','reports','times','timers','chats','insp','defects','att','kasbon','payrolls','concepts','materials','prod'];let n=0;
+  const KIDS=['tasks','docs','rab','pos','terms','reports','times','timers','chats','insp','defects','att','kasbon','payrolls','concepts','materials','prod','visits'];let n=0;
   const by={};(o.projects||[]).forEach(p=>{if(p.finId)(by[p.finId]=by[p.finId]||[]).push(p)});
   Object.values(by).forEach(l=>{if(l.length<2)return;
     const score=p=>KIDS.reduce((s,k)=>s+(o[k]||[]).filter(x=>x.pid===p.id&&!(k==='terms'&&x.finId)).length,0)+((p.rabProg||[]).length)+(p.note?1:0);
@@ -507,7 +522,7 @@ async function syncNow(interactive){
 }
 /* file foto & gambar di Google Drive */
 async function photoDir(){return ensure('Foto & Gambar Proyek','application/vnd.google-apps.folder',await folderId(),'wp_photo_dir')}
-const CATF={konsep:'Konsep',material:'Material Board',produksi:'Produksi',ringkasan:'Sampul',proyek:'Sampul',selesai:'Sampul',dokumen:'Dokumen & Gambar Kerja',lapangan:'Laporan Lapangan',pengawasan:'Pengawasan',diskusi:'Diskusi',persetujuan:'Persetujuan Klien'};
+const CATF={konsep:'Konsep',material:'Material Board',produksi:'Produksi',ringkasan:'Sampul',proyek:'Sampul',selesai:'Sampul',dokumen:'Dokumen & Gambar Kerja',lapangan:'Laporan Lapangan',pengawasan:'Pengawasan',kunjungan:'Pengawasan',diskusi:'Diskusi',persetujuan:'Persetujuan Klien'};
 const fsName=n=>String(n||'').replace(/[\\/:*?"<>|']/g,' ').replace(/\s+/g,' ').trim().slice(0,90);
 async function projDir(pid,cat){
   const p=proj(pid),root=await photoDir(),k='wp_dir_'+(pid||'umum');
@@ -541,6 +556,7 @@ async function organizeExisting(){
   S.reports.forEach(r=>(r.photos||[]).forEach(u=>add(u,r.pid,CATF.lapangan)));
   S.defects.forEach(x=>(x.before||[]).concat(x.after||[]).forEach(u=>add(u,x.pid,CATF.pengawasan)));
   S.insp.forEach(x=>(x.photos||[]).forEach(u=>add(u,x.pid,CATF.pengawasan)));
+  S.visits.forEach(x=>(x.photos||[]).concat(x.sig?[x.sig.a,x.sig.b].filter(Boolean):[]).forEach(u=>add(u,x.pid,CATF.pengawasan)));
   S.chats.forEach(c=>add(c.photo,c.pid,CATF.diskusi));
   try{
     for(const it of L){const dir=await projDir(it.pid,it.cat);const m=await gj(DAPI+'/'+it.id+'?fields=parents');const par=(m.parents||[]);
@@ -786,13 +802,13 @@ const VIEWS=[
  ['ringkasan','Studio'],['proyek','Proyek Aktif'],['selesai','Proyek Selesai'],['pipeline','Pipeline'],
  ['konsep','Konsep'],['dokumen','Gambar Kerja & Dokumen'],['material','Material Board'],['persetujuan','Persetujuan Klien'],
  ['produksi','Produksi'],['vendor','Vendor & Subkon'],['po','PO & Termin'],
- ['jadwal','Jadwal & Gantt'],['lapangan','Laporan Lapangan'],['pengawasan','Pengawasan'],
+ ['jadwal','Jadwal & Gantt'],['lapangan','Laporan Lapangan'],['kunjungan','Kunjungan Pengawasan'],['pengawasan','Pengawasan'],
  ['rab','RAB & Biaya'],['costfee','Cost & Fee'],['gaji','Gaji Tukang'],
  ['tugas','Tugas Tim'],['waktu','Tim & Kapasitas'],['diskusi','Diskusi Proyek'],
  ['laporan','Laporan & Cetak'],['pengaturan','Pengaturan']];
-const NAVG=[['ringkasan'],['Proyek','proyek',['proyek','selesai','pipeline']],['Design','konsep',['konsep','dokumen','material','persetujuan']],['Produksi','produksi',['produksi','vendor','po']],['Lapangan','lapangan',['jadwal','lapangan','pengawasan']],['Keuangan','rab',['rab','costfee','gaji']],['Tim','waktu',['tugas','waktu','diskusi']],['laporan'],['pengaturan']];
+const NAVG=[['ringkasan'],['Proyek','proyek',['proyek','selesai','pipeline']],['Design','konsep',['konsep','dokumen','material','persetujuan']],['Produksi','produksi',['produksi','vendor','po']],['Lapangan','lapangan',['jadwal','lapangan','kunjungan','pengawasan']],['Keuangan','rab',['rab','costfee','gaji']],['Tim','waktu',['tugas','waktu','diskusi']],['laporan'],['pengaturan']];
 const vLabel=k=>(VIEWS.find(v=>v[0]===k)||['',''])[1];
-const EMBED=document.documentElement.classList.contains('embed');const ICO={"costfee": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 7v10M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2.1-.5-2.6-1.5\"/>","ringkasan": "<path d=\"M4 11l8-6 8 6v9H4z\"/><path d=\"M10 20v-5h4v5\"/>", "jadwal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4M7 14h5M7 17h9\"/>", "tugas": "<path d=\"M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2\"/>", "dokumen": "<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10 13h6M10 17h6\"/>", "persetujuan": "<path d=\"M4 20l4-1 11-11-3-3L5 16z\"/><path d=\"M14 6l3 3M4 20h16\"/>", "rab": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8\"/>", "vendor": "<path d=\"M3 20h18M5 20V9l7-5 7 5v11\"/><path d=\"M9 20v-6h6v6\"/>", "po": "<path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2z\"/><path d=\"M9 8h6M9 12h6M9 16h3\"/>", "lapangan": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5\"/>", "gaji": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6\"/>", "pengawasan": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l5 5M8.5 11l2 2 3.5-4\"/>", "waktu": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6\"/>", "diskusi": "<path d=\"M4 5h16v11H9l-5 4z\"/><path d=\"M8 9h8M8 12h5\"/>", "laporan": "<path d=\"M6 9V3h12v6M6 18H4v-7a2 2 0 012-2h12a2 2 0 012 2v7h-2\"/><path d=\"M7 14h10v7H7z\"/>", "pengaturan": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1A1.7 1.7 0 008.1 19.4l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 004.6 14H4a2 2 0 110-4h.1A1.7 1.7 0 005.6 8.1l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 0011 4.1V4a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z\"/>", "more": "<circle cx=\"5\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"19\" cy=\"12\" r=\"1.6\"/>", "proyek": "<path d=\"M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z\"/>", "selesai": "<path d=\"M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z\"/><path d=\"M9 14l2 2 4-4\"/>", "pipeline": "<path d=\"M3 5h18l-7 8v6l-4-2v-4z\"/>", "konsep": "<path d=\"M12 3l9 5-9 5-9-5z\"/><path d=\"M3 13l9 5 9-5\"/>", "material": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>", "produksi": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3 11h18M8 6V4h8v2M7 15h3\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "studio": "<path d=\"M4 11l8-6 8 6v9H4z\"/><path d=\"M10 20v-5h4v5\"/>"};const svgI=k=>'<svg viewBox="0 0 24 24">'+(ICO[k]||ICO.ringkasan)+'</svg>';const BNAV=['ringkasan','proyek','tugas','jadwal','waktu'];
+const EMBED=document.documentElement.classList.contains('embed');const ICO={"kunjungan": "<path d=\"M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z\"/><path d=\"M9.5 11l1.8 1.8L15 9\"/>","costfee": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 7v10M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2.1-.5-2.6-1.5\"/>","ringkasan": "<path d=\"M4 11l8-6 8 6v9H4z\"/><path d=\"M10 20v-5h4v5\"/>", "jadwal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4M7 14h5M7 17h9\"/>", "tugas": "<path d=\"M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2\"/>", "dokumen": "<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10 13h6M10 17h6\"/>", "persetujuan": "<path d=\"M4 20l4-1 11-11-3-3L5 16z\"/><path d=\"M14 6l3 3M4 20h16\"/>", "rab": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8\"/>", "vendor": "<path d=\"M3 20h18M5 20V9l7-5 7 5v11\"/><path d=\"M9 20v-6h6v6\"/>", "po": "<path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2z\"/><path d=\"M9 8h6M9 12h6M9 16h3\"/>", "lapangan": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5\"/>", "gaji": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6\"/>", "pengawasan": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l5 5M8.5 11l2 2 3.5-4\"/>", "waktu": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6\"/>", "diskusi": "<path d=\"M4 5h16v11H9l-5 4z\"/><path d=\"M8 9h8M8 12h5\"/>", "laporan": "<path d=\"M6 9V3h12v6M6 18H4v-7a2 2 0 012-2h12a2 2 0 012 2v7h-2\"/><path d=\"M7 14h10v7H7z\"/>", "pengaturan": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1A1.7 1.7 0 008.1 19.4l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 004.6 14H4a2 2 0 110-4h.1A1.7 1.7 0 005.6 8.1l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 0011 4.1V4a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z\"/>", "more": "<circle cx=\"5\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"19\" cy=\"12\" r=\"1.6\"/>", "proyek": "<path d=\"M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z\"/>", "selesai": "<path d=\"M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z\"/><path d=\"M9 14l2 2 4-4\"/>", "pipeline": "<path d=\"M3 5h18l-7 8v6l-4-2v-4z\"/>", "konsep": "<path d=\"M12 3l9 5-9 5-9-5z\"/><path d=\"M3 13l9 5 9-5\"/>", "material": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>", "produksi": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3 11h18M8 6V4h8v2M7 15h3\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "studio": "<path d=\"M4 11l8-6 8 6v9H4z\"/><path d=\"M10 20v-5h4v5\"/>"};const svgI=k=>'<svg viewBox="0 0 24 24">'+(ICO[k]||ICO.ringkasan)+'</svg>';const BNAV=['ringkasan','proyek','tugas','jadwal','waktu'];
 let V=(location.hash||'').slice(1);if(EMBED)V='gaji';if(!VIEWS.some(v=>v[0]===V))V=lsGet('widemp_view')||'ringkasan';if(!VIEWS.some(v=>v[0]===V))V='ringkasan';
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.some(v=>v[0]===h)){V=h;lsSet('widemp_view',V);render();window.scrollTo(0,0)}});
 function go(v){if(location.hash.slice(1)===v){V=v;render()}else location.hash=v}
@@ -1451,6 +1467,154 @@ function vendorForm(v){const isNew=!v;
   openForm({title:isNew?'Vendor baru':'Edit vendor',values:v||{kind:'Supplier Material'},fields:[{k:'name',label:'Nama',req:1},{k:'kind',label:'Jenis',type:'select',options:['Supplier Material','Tukang/Mandor','Subkontraktor','Konsultan/Lainnya'],half:1},{k:'phone',label:'No. HP/WA',type:'tel',half:1},{k:'spec',label:'Spesialisasi / material',ph:'mis. Besi, semen, keramik'}],
   onDelete:isNew?null:()=>{S.vendors=S.vendors.filter(x=>x!==v);save('Vendor dihapus')},
   onSubmit:x=>{if(isNew)S.vendors.push(Object.assign({id:'v'+uid(),prices:[],ratings:[]},x));else Object.assign(v,x);save('Vendor disimpan')}})}
+
+/* ---- Kunjungan pengawasan (per visitasi, ditagih per kunjungan) ---- */
+const QCU={'Umum & K3':['Pekerja memakai APD (helm, sepatu)','Lokasi bersih & rapi','Material tersimpan aman & terlindung','Pekerjaan sesuai gambar kerja','Progres sesuai jadwal']};
+const QCA=()=>Object.assign({},QCU,QC);
+const VFREQ=[['mingguan','1× seminggu'],['2mingguan','1× dua minggu'],['bulanan','1× sebulan'],['bebas','Sesuai kebutuhan']];
+const vis=pid=>S.visits.filter(v=>v.pid===pid).sort((a,b)=>(a.no||0)-(b.no||0));
+function vPlan(p){const fp=FIN&&p.finId?finProj(p):null;return Object.assign({count:0,rate:0,freq:'mingguan',auto:false,phone:''},fp&&fp.visitPlan||{},p.vplan||{})}
+function vSrc(p){const fp=FIN&&p.finId?finProj(p):null,q=fp&&fp.quoteId?finRecs('quote').find(x=>x.id===fp.quoteId):null;return fp&&fp.visitPlan&&!p.vplan?(q?'Dari penawaran '+q.number:'Dari aplikasi keuangan'):''}
+function vStat(p){const L=vis(p.id),pl=vPlan(p),done=L.filter(v=>v.status==='selesai'),billed=done.filter(v=>v.billTerm),unb=done.filter(v=>v.billable!==false&&!v.billTerm);
+  return {L,pl,done,billed,unb,used:done.length,left:Math.max(0,pl.count-done.length),over:pl.count?Math.max(0,done.length-pl.count):0,vBilled:billed.length*pl.rate,vUnb:unb.length*pl.rate,vTot:pl.count*pl.rate}}
+function vNext(p){const L=vis(p.id),last=L.filter(v=>v.status==='selesai').pop(),pl=vPlan(p);if(last&&last.next)return last.next;if(!last)return pl.start||'';const n={mingguan:7,'2mingguan':14,bulanan:30}[pl.freq];return n?addD(last.date,n):''}
+const VW=['Cerah','Berawan','Gerimis','Hujan','Hujan lebat'];
+R.kunjungan=()=>{
+  const p=P(),st=vStat(p),pl=st.pl,fp=FIN?finProj(p):null,nx=vNext(p),draft=st.L.find(v=>v.status!=='selesai');
+  let h='<div class="hd"><h2>Kunjungan Pengawasan</h2><span class="sp"></span><button class="btn" id="vSet">⚙ Kontrak kunjungan</button>'+(draft?'<button class="btn pri" data-vopen="'+draft.id+'">Lanjutkan kunjungan #'+draft.no+'</button>':'<button class="btn pri" id="vNew">+ Mulai kunjungan</button>')+'</div>';
+  if(vSrc(p))h+='<div class="okbox">🔗 '+esc(vSrc(p))+': '+pl.count+' kunjungan × '+rp(pl.rate)+'.</div>';
+  if(!pl.count&&!pl.rate)h+='<div class="warnbox">Belum ada kontrak kunjungan. Buat <b>penawaran “Pengawasan per Kunjungan”</b> di <a href="'+FIN_URL+'">Keuangan → Penawaran &amp; RAB</a> lalu setujui (jumlah &amp; tarif terisi otomatis), atau atur sendiri lewat <b>⚙ Kontrak kunjungan</b>.</div>';
+  h+='<div class="grid g4" style="margin-bottom:12px">'+kpi('Kunjungan selesai',st.used+(pl.count?' / '+pl.count:''),st.over?'warn':'',st.over?st.over+' di luar kontrak':pl.count?st.left+' tersisa':'')+kpi('Tarif per kunjungan',rp(pl.rate),'',VFREQ.find(f=>f[0]===pl.freq)[1])+kpi('Sudah ditagih',rp(st.vBilled),'ok',st.billed.length+' kunjungan')+kpi('Belum ditagih',rp(st.vUnb),st.unb.length?'warn':'',st.unb.length+' kunjungan')+'</div>';
+  if(pl.count){const pc=Math.min(100,Math.round(st.used/pl.count*100));h+='<div class="card"><div class="small mut">Kuota kunjungan terpakai '+pc+'%'+(nx?' · kunjungan berikutnya '+fD(nx)+(nx<today()?' <b style="color:var(--bad)">(terlewat)</b>':''):'')+'</div><div class="pbar" style="margin-top:6px"><i style="width:'+pc+'%"></i></div></div>'}
+  if(st.unb.length)h+='<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">'+st.unb.length+' kunjungan selesai belum ditagih · <b>'+rp(st.vUnb)+'</b>'+(fp?'':'<br><span class="small mut">Tautkan proyek ini ke aplikasi keuangan agar bisa ditagih.</span>')+'</span>'+(fp?'<button class="btn pri" id="vBill">Buat tagihan di Keuangan</button>':'')+'</div>';
+  h+='<div class="card"><div class="list">'+(st.L.length?st.L.slice().reverse().map(v=>{const ng=(v.check||[]).filter(i=>i.r==='Perbaiki').length,nf=(v.finds||[]).length;
+    return '<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:160px">Kunjungan #'+v.no+' · '+fD(v.date)+'</b>'+(v.status==='selesai'?'<span class="tag ok">Selesai</span>':'<span class="tag warn">Draf</span>')+(v.status==='selesai'?(v.billTerm?'<span class="tag acc">Ditagih</span>':v.billable===false?'<span class="tag">Tidak ditagih</span>':'<span class="tag warn">Belum ditagih</span>'):'')+(pl.count&&v.no>pl.count?'<span class="tag bad">Di luar kontrak</span>':'')+'</div>'+
+      '<div class="small mut">'+(v.tin||'')+(v.tout?'–'+v.tout:'')+' · '+esc(v.weather||'-')+' · '+(v.workers||0)+' tenaga'+((v.stages||[]).length?' · '+esc(v.stages.join(', ')):'')+(ng+nf?' · <b>'+(ng+nf)+' temuan</b>':'')+((v.sig&&v.sig.b)?' · ✍ ditandatangani':'')+'</div>'+
+      (v.work?'<div class="small" style="margin-top:3px">'+esc(v.work)+'</div>':'')+((v.photos||[]).length?'<div class="photos">'+v.photos.slice(0,6).map(u=>'<img '+imgAttr(u)+' data-img="'+esc(u)+'">').join('')+'</div>':'')+
+      '<div class="mact" style="margin-top:6px"><button class="btn sm" data-vopen="'+v.id+'">'+(v.status==='selesai'?'Lihat / ubah':'Lanjutkan')+'</button>'+(v.status==='selesai'?'<button class="btn sm pri" data-vpdf="'+v.id+'">📄 PDF / bagikan</button><button class="btn sm" data-vwa="'+v.id+'">WhatsApp</button>':'')+'</div></div>'}).join(''):'<div class="empty">Belum ada kunjungan. Tekan “Mulai kunjungan” saat tiba di lokasi.</div>')+'</div></div>';
+  return h;
+};
+AFTER.kunjungan=()=>{
+  const p=P();
+  const n=$('#vNew');if(n)n.onclick=()=>{const L=vis(p.id),prev=L[L.length-1],t=new Date();
+    const v={id:uid(),pid:p.id,no:(prev?prev.no:0)+1,date:today(),tin:String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),tout:'',weather:'Cerah',workers:'',mandor:prev?prev.mandor||'':'',stages:prev?(prev.stages||[]).slice():['Umum & K3'],check:[],work:'',prog:'',finds:[],instr:'',next:'',photos:[],follow:[],status:'draft',billable:true,by:me(),at:Date.now()};
+    S.visits.push(v);save();visitForm(v)};
+  $$('[data-vopen]').forEach(b=>b.onclick=()=>visitForm(S.visits.find(v=>v.id===b.dataset.vopen)));
+  $$('[data-vpdf]').forEach(b=>b.onclick=()=>visitPdf(S.visits.find(v=>v.id===b.dataset.vpdf)));
+  $$('[data-vwa]').forEach(b=>b.onclick=()=>visitWa(S.visits.find(v=>v.id===b.dataset.vwa)));
+  $$('[data-img]').forEach(i=>i.onclick=()=>viewImg(i.dataset.img));
+  $('#vSet').onclick=()=>{const pl=vPlan(p);openForm({title:'Kontrak kunjungan pengawasan',values:pl,intro:'<div class="small mut" style="margin-bottom:8px">Kunjungan yang selesai ditagih sebesar tarif per kunjungan. Kunjungan melebihi jumlah kontrak ditandai “di luar kontrak” (tetap bisa ditagih sebagai tambahan).</div>',fields:[
+    {k:'count',label:'Jumlah kunjungan dalam kontrak',type:'number',half:1},{k:'rate',label:'Tarif per kunjungan (Rp)',type:'number',half:1},
+    {k:'freq',label:'Frekuensi',type:'select',options:VFREQ,half:1},{k:'start',label:'Kunjungan pertama',type:'date',half:1},
+    {k:'phone',label:'No. WhatsApp klien',ph:'08…'},{k:'auto',label:'Tagih otomatis setiap kunjungan selesai',type:'checkbox'}],
+    onSubmit:x=>{p.vplan=Object.assign(vPlan(p),x,{count:Math.max(0,Math.round(x.count||0)),rate:Math.max(0,Math.round(x.rate||0))});save('Kontrak kunjungan disimpan')}})};
+  const vb=$('#vBill');if(vb)vb.onclick=()=>{const st=vStat(p);if(!confirm('Buat tagihan '+st.unb.length+' kunjungan ('+rp(st.vUnb)+') di aplikasi Keuangan?'))return;billVisits(p,st.unb)};
+};
+function billVisits(p,list){
+  const fp=FIN&&finProj(p),pl=vPlan(p);if(!fp){toast('Proyek belum ditautkan ke aplikasi keuangan');return false}
+  if(!list.length||!pl.rate){toast(pl.rate?'Tidak ada kunjungan untuk ditagih':'Isi tarif per kunjungan dulu');return false}
+  const nos=list.map(v=>v.no).sort((a,b)=>a-b),now=Date.now(),no=Math.max(0,...finRecs('term').filter(t=>t.projectId===fp.id).map(t=>t.no||0))+1;
+  const label='Jasa pengawasan kunjungan '+(nos.length>1?'#'+nos[0]+'–#'+nos[nos.length-1]+' ('+nos.length+'× '+rp(pl.rate)+')':'#'+nos[0]+' ('+fD(list[0].date)+')');
+  const term={id:'pt'+uid(),type:'term',projectId:fp.id,no,label,percent:0,fixed:nos.length*pl.rate,dueDate:addD(today(),7),billed:false,msStatus:'disetujui',msDesc:'Kunjungan '+list.map(v=>'#'+v.no+' '+fD(v.date)).join(', '),xfee:'pengawasan',createdAt:now,updatedAt:now};
+  queueFin(term);queueFin({id:'pa'+uid(),type:'audit',at:now,date:today(),projectId:fp.id,ref:term.id,action:'Tagihan kunjungan pengawasan dibuat',detail:label+' · '+rp(term.fixed),createdAt:now,updatedAt:now});
+  list.forEach(v=>{v.billTerm=term.id;v.billAt=now});save('Tagihan '+rp(term.fixed)+' dibuat — buka Keuangan → Proyek untuk membuat invoice');return true;
+}
+function sigPad(id,label,ref){return '<div class="vsig"><div class="small mut">'+esc(label)+'</div>'+(ref?'<img '+imgAttr(ref)+' class="vsig-old" data-sold="'+id+'">':'')+'<canvas id="'+id+'" width="600" height="220"'+(ref?' hidden':'')+'></canvas><div class="mact" style="margin-top:4px"><button type="button" class="btn sm ghost" data-sclr="'+id+'">'+(ref?'Tanda tangan ulang':'Hapus')+'</button></div></div>'}
+function bindPad(cv){if(!cv)return;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.lineWidth=3.2;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#1d1612';let dn=false,last=null;
+  const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+  cv.onpointerdown=e=>{dn=true;last=pt(e);cv.setPointerCapture(e.pointerId);e.preventDefault()};
+  cv.onpointermove=e=>{if(!dn)return;const q=pt(e);g.beginPath();g.moveTo(last[0],last[1]);g.lineTo(q[0],q[1]);g.stroke();last=q;cv.dataset.dirty=1;e.preventDefault()};
+  cv.onpointerup=cv.onpointercancel=()=>{dn=false};cv.style.touchAction='none'}
+async function padFile(cv,name){if(!cv||!cv.dataset.dirty||cv.hidden)return null;const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.85));return storeFile(new File([b],name+'.jpg',{type:'image/jpeg'}))}
+function visitForm(v){
+  const p=proj(v.pid),locked=!!v.billTerm,open=S.defects.filter(d=>d.pid===v.pid&&d.status!=='Ditutup'&&d.visitId!==v.id);
+  const T=QCA(),stages=v.stages||[];
+  const chk=()=>stages.map(sn=>(T[sn]||[]).map(t=>{const c=(v.check||[]).find(x=>x.s===sn&&x.t===t)||{};return '<div class="vck" data-s="'+esc(sn)+'" data-t="'+esc(t)+'"><span>'+esc(t)+'</span><span class="vck-b">'+['OK','Perbaiki','N/A'].map(r=>'<label class="'+(c.r===r?'on':'')+'"><input type="radio" name="ck_'+esc(sn+t).replace(/[^\w]/g,'')+'" value="'+r+'"'+(c.r===r?' checked':'')+'>'+r+'</label>').join('')+'</span><input class="vck-n" placeholder="catatan" value="'+esc(c.n||'')+'"></div>'}).join('')).join('');
+  const ov=openModal('<h3>Kunjungan #'+v.no+' · '+esc(p.name)+'</h3>'+(locked?'<div class="okbox">Kunjungan ini sudah ditagih — data utama terkunci, tetap bisa dibuat PDF.</div>':'')+
+   '<form id="vF"><div class="row"><label>Tanggal<input type="date" name="date" value="'+esc(v.date)+'"></label><label>Jam datang<input type="time" name="tin" value="'+esc(v.tin||'')+'"></label><label>Jam pulang<input type="time" name="tout" value="'+esc(v.tout||'')+'"></label></div>'+
+   '<div class="row"><label>Cuaca<select name="weather">'+VW.map(w=>'<option'+(v.weather===w?' selected':'')+'>'+w+'</option>').join('')+'</select></label><label>Tenaga kerja hadir<input type="number" name="workers" min="0" value="'+esc(v.workers||'')+'"></label><label>Mandor / pelaksana<input name="mandor" value="'+esc(v.mandor||'')+'"></label></div>'+
+   '<label>Pekerjaan yang sedang berlangsung<textarea name="work" rows="2" placeholder="mis. Pemasangan rangka atap, plester dinding lt.1">'+esc(v.work||'')+'</textarea></label>'+
+   '<label>Progres fisik teramati (%)<input type="number" name="prog" min="0" max="100" value="'+esc(v.prog||'')+'"></label>'+
+   (open.length?'<h4 class="vh">Tindak lanjut temuan sebelumnya ('+open.length+')</h4><div class="vfol">'+open.map(d=>{const f=(v.follow||[]).find(x=>x.id===d.id)||{};return '<div class="vck" data-did="'+d.id+'"><span>'+esc(d.title)+'<br><span class="small mut">'+fD(d.date)+(d.due?' · tenggat '+fD(d.due):'')+' · '+esc(d.status)+'</span></span><span class="vck-b">'+[['Belum','Belum'],['Diperbaiki','Diperbaiki'],['Ditutup','OK, tutup']].map(([r,l])=>'<label class="'+(f.r===r?'on':'')+'"><input type="radio" name="fl_'+d.id+'" value="'+r+'"'+(f.r===r?' checked':'')+'>'+l+'</label>').join('')+'</span></div>'}).join('')+'</div>':'')+
+   '<h4 class="vh">Checklist pemeriksaan</h4><div class="vstg">'+Object.keys(T).map(sn=>'<label class="chip'+(stages.includes(sn)?' on':'')+'"><input type="checkbox" value="'+esc(sn)+'"'+(stages.includes(sn)?' checked':'')+'>'+esc(sn)+'</label>').join('')+'</div><div id="vCk">'+chk()+'</div>'+
+   '<h4 class="vh">Temuan baru</h4><label class="small mut">Satu temuan per baris. Item checklist “Perbaiki” otomatis jadi temuan.<textarea name="finds" rows="3" placeholder="mis. Plester kamar 2 retak rambut">'+esc((v.finds||[]).map(f=>f.t).join('\n'))+'</textarea></label>'+
+   '<label>Instruksi / rekomendasi ke pelaksana<textarea name="instr" rows="2">'+esc(v.instr||'')+'</textarea></label>'+
+   '<div class="row"><label>Rencana kunjungan berikutnya<input type="date" name="next" value="'+esc(v.next||'')+'"></label><label>Ditagihkan<select name="billable"'+(locked?' disabled':'')+'><option value="1"'+(v.billable!==false?' selected':'')+'>Ya, dihitung sebagai kunjungan berbayar</option><option value="0"'+(v.billable===false?' selected':'')+'>Tidak (kunjungan tambahan gratis)</option></select></label></div>'+
+   fieldHTML({k:'files',label:'Foto kunjungan',type:'file',accept:'image/*',multiple:true})+((v.photos||[]).length?'<div class="photos">'+v.photos.map(u=>'<img '+imgAttr(u)+'>').join('')+'</div>':'')+
+   '<h4 class="vh">Tanda tangan</h4><div class="vsigs">'+sigPad('sgA','Pengawas Widemp',v.sig&&v.sig.a)+sigPad('sgB','Klien / mandor',v.sig&&v.sig.b)+'</div>'+
+   '<label>Nama penanda tangan (klien / mandor)<input name="sname" value="'+esc((v.sig&&v.sig.bn)||v.mandor||p.client||'')+'"></label>'+
+   '<div class="mact">'+(v.billTerm?'':'<button type="button" class="btn danger" id="vDel">Hapus</button>')+'<span class="sp"></span><button type="button" class="btn ghost" data-close>Tutup</button><button type="button" class="btn" id="vDraft">Simpan draf</button><button type="submit" class="btn pri">Selesaikan kunjungan</button></div></form>',true);
+  const F=ov.querySelector('#vF');
+  bindPad(ov.querySelector('#sgA'));bindPad(ov.querySelector('#sgB'));
+  ov.querySelectorAll('[data-sclr]').forEach(b=>b.onclick=()=>{const cv=ov.querySelector('#'+b.dataset.sclr),old=ov.querySelector('[data-sold="'+b.dataset.sclr+'"]');if(old)old.remove();cv.hidden=false;delete cv.dataset.dirty;bindPad(cv);b.textContent='Hapus'});
+  F.addEventListener('change',e=>{const t=e.target;if(t.type==='radio')t.closest('.vck-b').querySelectorAll('label').forEach(l=>l.classList.toggle('on',l.contains(t)));
+    if(t.closest('.vstg')){t.closest('label').classList.toggle('on',t.checked);readCk();v.stages=[...F.querySelectorAll('.vstg input:checked')].map(i=>i.value);stages.length=0;stages.push(...v.stages);F.querySelector('#vCk').innerHTML=chk()}});
+  F.querySelectorAll('.fpick input').forEach(inp=>inp.onchange=()=>{const pv=inp.closest('label').querySelector('.fprev');if(pv)pv.innerHTML=[...inp.files].map(f=>'<img src="'+URL.createObjectURL(f)+'">').join('')});
+  function readCk(){const out=[];F.querySelectorAll('#vCk .vck').forEach(r=>{const c=r.querySelector('input[type=radio]:checked'),n=r.querySelector('.vck-n').value.trim();if(c||n)out.push({s:r.dataset.s,t:r.dataset.t,r:c?c.value:'',n})});
+    const keep=(v.check||[]).filter(x=>!F.querySelector('.vck[data-s="'+CSS.escape(x.s)+'"][data-t="'+CSS.escape(x.t)+'"]'));v.check=keep.filter(x=>stagesNow().includes(x.s)).concat(out)}
+  const stagesNow=()=>[...F.querySelectorAll('.vstg input:checked')].map(i=>i.value);
+  async function collect(finish){
+    readCk();const g=n=>F.querySelector('[name='+n+']');
+    Object.assign(v,{date:g('date').value||today(),tin:g('tin').value,tout:g('tout').value,weather:g('weather').value,workers:g('workers').value,mandor:g('mandor').value.trim(),work:g('work').value.trim(),prog:g('prog').value,instr:g('instr').value.trim(),next:g('next').value,stages:stagesNow()});
+    if(!locked)v.billable=g('billable').value==='1';
+    v.finds=g('finds').value.split('\n').map(s=>s.trim()).filter(Boolean).map(t=>({t}));
+    v.follow=[...F.querySelectorAll('.vfol .vck')].map(r=>({id:r.dataset.did,r:(r.querySelector('input:checked')||{}).value||''})).filter(x=>x.r);
+    const fl=[...(F.querySelector('[name=files]').files||[])];for(const f of fl){const r=await storeFile(f);v.photos=(v.photos||[]).concat([r.url])}
+    const a=await padFile(F.querySelector('#sgA'),'TTD_pengawas_'+v.no),b=await padFile(F.querySelector('#sgB'),'TTD_klien_'+v.no);
+    v.sig=Object.assign({},v.sig||{},a?{a:a.url}:{},b?{b:b.url}:{},{bn:g('sname').value.trim()});
+    if(finish){
+      if(!v.tout){const t=new Date();v.tout=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')}
+      // tindak lanjut temuan lama
+      v.follow.forEach(f=>{const d=S.defects.find(x=>x.id===f.id);if(!d||f.r==='Belum')return;d.status=f.r;if(f.r==='Ditutup'){d.closedDate=v.date;d.closedBy=me()}d.fixNote=(d.fixNote?d.fixNote+'\n':'')+'Dicek kunjungan #'+v.no+' ('+fD(v.date)+')'});
+      // temuan baru → daftar temuan proyek
+      S.defects=S.defects.filter(d=>!(d.visitId===v.id&&d.status==='Terbuka'&&!(d.after||[]).length));
+      const nf=v.check.filter(c=>c.r==='Perbaiki').map(c=>({title:c.t+(c.n?' – '+c.n:''),cat:'Mutu pekerjaan',loc:c.s})).concat(v.finds.map(f=>({title:f.t,cat:'Mutu pekerjaan',loc:''})));
+      nf.forEach(x=>{if(!S.defects.some(d=>d.visitId===v.id&&d.title===x.title))S.defects.push({id:uid(),pid:v.pid,title:x.title,loc:x.loc,cat:x.cat,sev:'Sedang',pic:'',date:v.date,due:v.next||addD(v.date,7),note:v.instr||'',status:'Terbuka',before:[],after:[],visitId:v.id,by:me()})});
+      v.status='selesai';v.doneAt=Date.now();
+    }
+  }
+  F.onsubmit=async e=>{e.preventDefault();const bt=F.querySelector('.pri');bt.disabled=true;bt.textContent='Menyimpan…';
+    try{const wasDone=v.status==='selesai';await collect(true);
+      if(!(v.sig&&v.sig.b)&&!confirm('Belum ada tanda tangan klien/mandor. Tetap selesaikan?')){bt.disabled=false;bt.textContent='Selesaikan kunjungan';return}
+      ov.remove();save('Kunjungan #'+v.no+' selesai');
+      const pl=vPlan(proj(v.pid));if(!wasDone&&pl.auto&&v.billable!==false&&!v.billTerm&&pl.rate&&FIN&&finProj(proj(v.pid)))billVisits(proj(v.pid),[v]);
+      if(!wasDone)visitDone(v);
+    }catch(err){console.error(err);toast('Gagal: '+err.message);bt.disabled=false;bt.textContent='Selesaikan kunjungan'}};
+  ov.querySelector('#vDraft').onclick=async()=>{await collect(false);ov.remove();save('Draf kunjungan disimpan')};
+  const dl=ov.querySelector('#vDel');if(dl)dl.onclick=()=>{if(!dl.dataset.c){dl.dataset.c=1;dl.textContent='Yakin? Klik lagi';return}S.visits=S.visits.filter(x=>x!==v);S.defects=S.defects.filter(d=>!(d.visitId===v.id&&d.status==='Terbuka'));ov.remove();save('Kunjungan dihapus')};
+}
+function visitDone(v){const ov=openModal('<h3>Kunjungan #'+v.no+' selesai ✓</h3><p class="small mut">Kirim laporan kunjungan ke klien sekarang?</p><div class="mact"><span class="sp"></span><button class="btn ghost" data-close>Nanti</button><button class="btn" id="vdW">Ringkasan WhatsApp</button><button class="btn pri" id="vdP">📄 PDF / bagikan</button></div>');
+  ov.querySelector('#vdP').onclick=()=>{ov.remove();visitPdf(v)};ov.querySelector('#vdW').onclick=()=>{ov.remove();visitWa(v)}}
+function visitText(v){const p=proj(v.pid),ng=(v.check||[]).filter(c=>c.r==='Perbaiki'),fol=(v.follow||[]).map(f=>[S.defects.find(d=>d.id===f.id),f.r]).filter(x=>x[0]);
+  return 'LAPORAN KUNJUNGAN PENGAWASAN #'+v.no+'\nWidemp Atelier – Konsultan Pengawas\n\nProyek : '+p.name+'\nTanggal : '+fD(v.date)+' ('+(v.tin||'-')+'–'+(v.tout||'-')+')\nCuaca : '+(v.weather||'-')+' · Tenaga kerja : '+(v.workers||0)+' orang\n'+(v.prog?'Progres fisik : '+v.prog+'%\n':'')+
+  (v.work?'\nPekerjaan berlangsung:\n'+v.work+'\n':'')+(fol.length?'\nTindak lanjut temuan sebelumnya:\n'+fol.map(([d,r])=>'- '+d.title+': '+(r==='Ditutup'?'OK':r)).join('\n')+'\n':'')+
+  (ng.length||(v.finds||[]).length?'\nTemuan baru:\n'+ng.map(c=>'- '+c.t+(c.n?' ('+c.n+')':'')).concat((v.finds||[]).map(f=>'- '+f.t)).join('\n')+'\n':'\nTidak ada temuan baru.\n')+
+  (v.instr?'\nInstruksi:\n'+v.instr+'\n':'')+(v.next?'\nKunjungan berikutnya: '+fD(v.next)+'\n':'')+'\nHormat kami,\nWidemp Atelier'}
+function visitWa(v){const p=proj(v.pid),ph=String(vPlan(p).phone||'').replace(/\D/g,'').replace(/^0/,'62');window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(visitText(v)),'_blank')}
+async function visitPdf(v){
+  try{toast('Menyiapkan PDF…');await loadPdfLib();const W=window.WidempPDF,p=proj(v.pid)||{name:'-'},pl=vPlan(p);
+    const k=kitExtra(pdfKit(W,'LAPORAN KUNJUNGAN PENGAWASAN',p.name+' · Kunjungan #'+v.no+' · '+fD(v.date)),W);k.head();
+    const fpx=FIN&&p.finId?finProj(p):null;k.kv([['Proyek',p.name],['Pemilik',p.client||(fpx&&fpx.client)||'-'],['Lokasi',p.location||p.address||(fpx&&(fpx.location||fpx.address))||'-']]);
+    k.kv([['Kunjungan ke',v.no+(pl.count?' dari '+pl.count:'')],['Tanggal',fD(v.date)],['Jam',(v.tin||'-')+' – '+(v.tout||'-')],['Cuaca',v.weather||'-']]);
+    k.kv([['Tenaga kerja',(v.workers||0)+' orang'],['Mandor / pelaksana',v.mandor||'-'],['Progres fisik',v.prog?v.prog+'%':'-'],['Pengawas',(mem(v.by)||{}).name||'Widemp Atelier']]);
+    if(v.work){k.sec('Pekerjaan yang sedang berlangsung');k.para(v.work)}
+    const fol=(v.follow||[]).map(f=>[S.defects.find(d=>d.id===f.id),f.r]).filter(x=>x[0]);
+    if(fol.length){k.sec('Tindak lanjut temuan sebelumnya');k.table([{l:'Temuan',w:4},{l:'Ditemukan',w:1.3},{l:'Hasil cek',w:1.4}],fol.map(([d,r])=>[d.title,fD(d.date),r==='Ditutup'?'OK – ditutup':r]))}
+    if((v.check||[]).length){k.sec('Checklist pemeriksaan');k.table([{l:'Tahap',w:1.6},{l:'Item pemeriksaan',w:3.6},{l:'Hasil',w:1},{l:'Catatan',w:2}],v.check.map(c=>[c.s,c.t,c.r||'-',c.n||'']))}
+    const ng=(v.check||[]).filter(c=>c.r==='Perbaiki').map(c=>c.t+(c.n?' – '+c.n:'')).concat((v.finds||[]).map(f=>f.t));
+    k.sec('Temuan baru ('+ng.length+')');if(ng.length)k.table([{l:'No',w:.5},{l:'Temuan',w:5},{l:'Tenggat',w:1.3}],ng.map((t,i)=>[String(i+1),t,fD(v.next||addD(v.date,7))]));else k.para('Tidak ada temuan baru.');
+    k.sec('Instruksi / rekomendasi');k.para(v.instr||'-');
+    if(v.next){k.sec('Kunjungan berikutnya');k.para(fD(v.next))}
+    await k.photos((v.photos||[]).map(u=>({u,c:'Kunjungan #'+v.no+' · '+fD(v.date)})).slice(0,12),'Dokumentasi kunjungan');
+    // tanda tangan
+    k.need(120);const cw=k.TW/2,sg=v.sig||{};const parts=[['Konsultan Pengawas',sg.a,(mem(v.by)||{}).name||'Widemp Atelier'],['Klien / Pelaksana',sg.b,sg.bn||'']];
+    for(let i=0;i<2;i++){const [t,ref,nm]=parts[i],x=k.X0+i*cw+cw/2;k.d.text(t,x,k.y+10,{size:8,align:'center',color:k.C.gray});
+      if(ref){const j=await photoJpeg(ref);if(j){const h=60,w=Math.min(150,h*j.w/j.h);k.d.image(j.bytes,j.w,j.h,x-w/2,k.y+16,w,h)}}
+      k.d.line(x-75,k.y+82,x+75,k.y+82,k.C.gray,0.6);k.d.text(nm||' ',x,k.y+94,{size:8,align:'center',font:'B'})}
+    k.y+=104;
+    await savePdf(k.finish('Laporan kunjungan #'+v.no),'Kunjungan_'+v.no+'_'+p.name.replace(/[^\w]+/g,'_')+'_'+v.date+'.pdf');
+  }catch(e){console.error(e);toast('Gagal membuat PDF: '+e.message)}
+}
 
 /* ---- Cost & Fee (data dari aplikasi keuangan) ---- */
 const CFCAT=[['material','Material'],['upah','Upah / tukang'],['subkon','Subkontraktor'],['alat','Peralatan'],['transport','Transportasi'],['ops','Operasional lapangan'],['awas','Pengawasan'],['izin','Perizinan'],['lain','Lain-lain']];
@@ -2167,7 +2331,7 @@ AFTER.pengaturan=()=>{
   $('#meSel').onchange=e=>{lsSet('widemp_me',e.target.value);render()};
   $('#bkC').onclick=()=>copyText(JSON.stringify(S));
   $('#bkI').onclick=()=>{const ov=openModal('<h3>Pulihkan cadangan</h3><div class="warnbox">Seluruh data saat ini akan diganti dengan isi cadangan.</div><textarea rows="8" id="bkT" placeholder="Tempel JSON cadangan di sini"></textarea><div class="mact"><span class="sp"></span><button class="btn ghost" data-close>Batal</button><button class="btn pri" id="bkGo">Pulihkan</button></div>');
-    ov.querySelector('#bkGo').onclick=()=>{try{const d=JSON.parse(ov.querySelector('#bkT').value);if(!d.v||!Array.isArray(d.projects))throw 0;S=d;['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});PID=(S.projects[0]||{}).id||'';ov.remove();save('Data dipulihkan')}catch(e){toast('Format cadangan tidak valid')}}};
+    ov.querySelector('#bkGo').onclick=()=>{try{const d=JSON.parse(ov.querySelector('#bkT').value);if(!d.v||!Array.isArray(d.projects))throw 0;S=d;['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio','visits'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});PID=(S.projects[0]||{}).id||'';ov.remove();save('Data dipulihkan')}catch(e){toast('Format cadangan tidak valid')}}};
 };
 function restoreForm(){
   const ov=openModal('<h3>Pindahkan / pulihkan data</h3><p class="small mut">Di aplikasi lama (link claude.ai) ketuk <b>Salin data untuk dipindahkan</b> (atau Pengaturan → Salin cadangan), lalu tempel di sini.</p><textarea rows="8" id="bkT" placeholder="Tempel data di sini"></textarea><div class="mact"><span class="sp"></span><button class="btn ghost" data-close>Batal</button><button class="btn pri" id="bkGo">Pulihkan</button></div>');

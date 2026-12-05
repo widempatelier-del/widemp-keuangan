@@ -143,7 +143,7 @@
       table('Tahapan & hasil pekerjaan', [{ h: 'TAHAP', x: X0 + 10, w: 30, b: true }, { h: 'PEKERJAAN', x: X0 + 52, w: 105 }, { h: 'HASIL (DELIVERABLES)', x: X0 + 165, w: 215 }, { h: 'ESTIMASI WAKTU', x: X0 + 392, w: X1 - X0 - 400 }],
         q.stages.map((s, i) => [i + 1, s.name, s.result, s.time]), TPL.stagesNote);
     }
-    if (q.tpl === 'cf') {
+    if (q.tpl === 'cf' || q.tpl === 'pv') {
       table('Mekanisme pembayaran', [{ h: 'KOMPONEN', x: X0 + 8, w: 120, b: true }, { h: 'WAKTU PEMBAYARAN', x: X0 + 138, w: 135 }, { h: 'KETERANGAN', x: X0 + 284, w: X1 - X0 - 292 }],
         (q.mechanism || []).map((m) => [m.comp, m.when, fill(m.note)]));
     } else if ((q.schedule || []).length) {

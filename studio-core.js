@@ -183,8 +183,12 @@
       acc += a; return Object.assign({}, r, { amount: a });
     });
   }
+  const VFREQ = { mingguan: '1 (satu) kali per minggu', '2mingguan': '1 (satu) kali per dua minggu', bulanan: '1 (satu) kali per bulan', bebas: 'sesuai kebutuhan dan tahap penting pekerjaan' };
+  function visitItem(q) { return (q.sections || []).flatMap((s) => s.items || []).find((x) => /kunjungan/i.test(x.unit || '')); }
+  function visitPlan(q) { const x = visitItem(q); return x ? { count: Math.round(num(x.qty)), rate: r0(num(x.price)), freq: q.visitFreq || 'mingguan', start: q.visitStart || '' } : null; }
   function fillTokens(s, q, cfg) {
-    const v = { kota: (cfg && cfg.city) || 'Cianjur', kunjungan: q.visits || 2, pemeliharaan: q.maintDays || 90, mingguDesain: q.designWeeks || '…', hariKerja: q.workDays || '…', batasBelanja: q.approvalLimit ? 'Rp ' + String(r0(q.approvalLimit)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : 'Rp …', garansi: q.warrantyMonths || 6 };
+    const vp = q.tpl === 'pv' ? visitPlan(q) : null;
+    const v = { kota: (cfg && cfg.city) || 'Cianjur', kunjungan: vp ? vp.count : q.visits || 2, frekuensi: VFREQ[(q.visitFreq || 'mingguan')] || VFREQ.mingguan, tarif: vp ? 'Rp ' + String(vp.rate).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : 'Rp …', pemeliharaan: q.maintDays || 90, mingguDesain: q.designWeeks || '…', hariKerja: q.workDays || '…', batasBelanja: q.approvalLimit ? 'Rp ' + String(r0(q.approvalLimit)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : 'Rp …', garansi: q.warrantyMonths || 6 };
     return String(s || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
   }
   // "1. Judul" -> heading, "a. teks" -> butir
@@ -245,6 +249,41 @@ b. Para pihak akan bermusyawarah untuk menyesuaikan jadwal dan, bila perlu, ling
 a. Setiap perselisihan diselesaikan terlebih dahulu secara musyawarah untuk mufakat. Apabila tidak tercapai kesepakatan, para pihak sepakat memilih domisili hukum di Kepaniteraan Pengadilan Negeri {kota}.
 b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja dan akan dituangkan lebih lanjut dalam Surat Perjanjian Kerja (SPK)/Kontrak. Apabila terdapat perbedaan, ketentuan dalam SPK/Kontrak yang berlaku.
 c. Komunikasi dan persetujuan tertulis, termasuk melalui email atau WhatsApp resmi para pihak, dianggap sah.`;
+  TERMS.pv = `1. Masa Berlaku Penawaran
+a. Penawaran ini berlaku selama 14 (empat belas) hari kalender sejak tanggal penawaran.
+b. Setelah masa berlaku berakhir, tarif dan jumlah kunjungan dapat ditinjau ulang oleh Widemp Atelier.
+2. Lingkup Pengawasan per Kunjungan
+a. Widemp Atelier melakukan {kunjungan} (kali) kunjungan pengawasan lapangan dengan jadwal {frekuensi}, ditambah penyesuaian pada tahap penting (pengecoran, pemasangan rangka atap, dan serah terima) atas permintaan Klien.
+b. Setiap kunjungan mencakup: pemeriksaan kesesuaian pekerjaan terhadap gambar kerja dan spesifikasi, pemeriksaan mutu material dan pengerjaan, pemeriksaan K3 dan kerapian lokasi, tindak lanjut temuan kunjungan sebelumnya, dokumentasi foto, serta instruksi/rekomendasi kepada pelaksana.
+c. Widemp Atelier bukan pelaksana pekerjaan. Tanggung jawab atas mutu, pengadaan material, tenaga kerja, dan keselamatan kerja di lapangan berada pada pelaksana/kontraktor.
+3. Laporan Kunjungan
+a. Setiap kunjungan dibuatkan Laporan Kunjungan Pengawasan (PDF) berisi checklist pemeriksaan, temuan, foto, dan instruksi, yang ditandatangani pengawas dan Klien/pelaksana di lokasi.
+b. Laporan dikirim melalui WhatsApp/email paling lambat 1 (satu) hari kerja setelah kunjungan.
+c. Laporan kunjungan yang telah ditandatangani menjadi dasar penagihan.
+4. Tarif & Penagihan
+a. Tarif pengawasan adalah {tarif} per kunjungan. Total penawaran dihitung dari jumlah kunjungan pada Rincian Biaya.
+b. Penagihan dilakukan sesuai jumlah kunjungan yang telah dilaksanakan, sesuai Mekanisme Pembayaran.
+c. Kunjungan tambahan di luar jumlah kontrak, atas permintaan Klien, ditagih dengan tarif per kunjungan yang sama.
+d. Kunjungan yang batal karena lokasi tidak dapat diakses atau pekerjaan berhenti tanpa pemberitahuan paling lambat 1 (satu) hari sebelumnya tetap dihitung sebagai kunjungan.
+e. Pembayaran dilakukan paling lambat 7 (tujuh) hari kalender sejak invoice diterbitkan. Apabila terlambat, Widemp Atelier berhak menunda kunjungan berikutnya.
+5. Kewajiban Klien
+a. Menyerahkan gambar kerja, RAB, dan jadwal pelaksana sebagai acuan pengawasan.
+b. Memastikan akses ke lokasi dan kehadiran mandor/pelaksana pada jadwal kunjungan.
+c. Memberikan keputusan atas temuan dan usulan perubahan paling lambat 3 (tiga) hari kerja.
+6. Batas Tanggung Jawab
+a. Pengawasan bersifat berkala sesuai jadwal kunjungan. Widemp Atelier tidak bertanggung jawab atas pekerjaan yang dilaksanakan di luar jadwal kunjungan, tanpa sepengetahuan pengawas, atau yang tidak mengikuti rekomendasi pengawas.
+b. Keputusan akhir atas perubahan biaya dan lingkup berada pada Klien.
+7. Pengecualian
+a. Pelaksanaan pekerjaan, pengadaan material, dan biaya perizinan (PBG/SLF).
+b. Pengujian laboratorium (uji beton, uji tanah) dan perhitungan ulang struktur/MEP oleh tenaga ahli bersertifikat.
+c. Biaya perjalanan ke lokasi di luar Kabupaten {kota}, kecuali disepakati lain.
+8. Pembatalan
+a. Apabila Klien menghentikan pengawasan, kunjungan yang telah dilaksanakan wajib dilunasi.
+9. Keadaan Kahar (Force Majeure)
+a. Keterlambatan akibat keadaan di luar kendali para pihak tidak dianggap sebagai wanprestasi; jadwal kunjungan disesuaikan secara musyawarah.
+10. Penyelesaian Perselisihan & Ketentuan Lain
+a. Setiap perselisihan diselesaikan secara musyawarah untuk mufakat. Apabila tidak tercapai, para pihak memilih domisili hukum di Kepaniteraan Pengadilan Negeri {kota}.
+b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Komunikasi dan persetujuan melalui email atau WhatsApp resmi para pihak dianggap sah.`;
   TERMS.pi = `1. Masa Berlaku Penawaran
 a. Penawaran ini berlaku selama 14 (empat belas) hari kalender sejak tanggal penawaran.
 b. Harga material (multiplek, HPL, aksesoris) dapat ditinjau ulang setelah masa berlaku berakhir.
@@ -379,6 +418,21 @@ b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Ko
         { desc: 'Progres fisik pekerjaan mencapai 50%', percent: 40 },
         { desc: 'Setelah serah terima pekerjaan', percent: 30 }],
     },
+    pv: {
+      label: 'Pengawasan per Kunjungan', subtitle: 'Jasa Pengawasan Berkala · Tarif per Kunjungan', code: 'PV', totalLabel: 'TOTAL PENAWARAN',
+      scope: 'Jasa pengawasan pembangunan {jenis} di {lokasi} melalui kunjungan lapangan terjadwal. Pada setiap kunjungan, konsultan memeriksa kesesuaian pekerjaan terhadap gambar kerja, mutu material dan pengerjaan, K3, serta progres terhadap jadwal, lalu menerbitkan laporan kunjungan bertanda tangan sebagai dasar penagihan.',
+      sections: () => [
+        { title: 'JASA PENGAWASAN PER KUNJUNGAN', items: [
+          it('Kunjungan Pengawasan Lapangan', 'Per kunjungan: checklist mutu & K3, tindak lanjut temuan sebelumnya, dokumentasi foto, instruksi ke pelaksana, dan laporan kunjungan PDF bertanda tangan.', 8, 'kunjungan')] },
+        { title: 'PEKERJAAN TAMBAHAN (OPSIONAL)', items: [
+          it('Pendampingan Serah Terima', 'Pemeriksaan akhir, daftar perbaikan (punch list), dan berita acara serah terima.', 1, 'ls')] },
+      ],
+      tableNote: 'Kunjungan tambahan di luar jumlah di atas ditagih dengan tarif per kunjungan yang sama. Item opsional dapat dihapus.',
+      mechanism: () => [
+        { comp: 'Tagihan kunjungan', when: 'Setiap akhir bulan / setiap 4 kunjungan', note: 'Sebesar jumlah kunjungan yang telah dilaksanakan × tarif per kunjungan, dilampiri laporan kunjungan bertanda tangan.' },
+        { comp: 'Jatuh tempo', when: '7 hari setelah invoice', note: 'Transfer ke rekening Widemp Atelier.' },
+        { comp: 'Pekerjaan opsional', when: 'Setelah pekerjaan selesai', note: 'Ditagih bersama tagihan kunjungan berikutnya.' }],
+    },
     pi: {
       label: 'Produksi Interior', subtitle: 'Produksi & Pemasangan Furnitur Interior', code: 'PI', totalLabel: 'TOTAL PENAWARAN',
       scope: 'Produksi dan pemasangan furnitur custom/built-in untuk {jenis} di {lokasi} sesuai gambar kerja interior dan spesifikasi material yang telah disetujui Klien.',
@@ -398,7 +452,7 @@ b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Ko
   function newQuote(tpl, cfg, date) {
     const T = TEMPLATES[tpl];
     return {
-      tpl, date, validDays: 14, status: 'draft', scope: T.scope, sections: T.sections(), discount: 0, taxPct: 0,
+      tpl, date, validDays: 14, status: 'draft', visitFreq: tpl === 'pv' ? 'mingguan' : undefined, scope: T.scope, sections: T.sections(), discount: 0, taxPct: 0,
       schedule: T.schedule ? T.schedule() : [], stages: T.stages ? T.stages() : [], mechanism: T.mechanism ? T.mechanism() : [],
       terms: T.terms, visits: 2, maintDays: tpl === 'cf' ? 60 : 90, warrantyMonths: 6, signerName: (cfg && cfg.accName) || '', signerTitle: 'Principal Architect',
     };
@@ -442,7 +496,9 @@ b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Ko
     const T = quoteTotals(q);
     const contract = T.contract;
     let terms;
-    if (q.tpl === 'cf') {
+    if (q.tpl === 'pv') {
+      terms = []; // ditagih per kunjungan dari Widemp Proyek (+ item opsional ditagih manual)
+    } else if (q.tpl === 'cf') {
       const design = T.secs[0] ? T.secs[0].items.filter((x) => !x.calc).reduce((s, x) => s + x.amount, 0) : 0;
       const rest = contract - design;
       const pct = (v) => (contract ? Math.round(v / contract * 10000) / 100 : 0);
@@ -455,8 +511,8 @@ b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Ko
       const rows = q.schedule || [], n = rows.length;
       terms = rows.map((r, i) => ({ label: n === 1 ? 'Pembayaran penuh' : i === 0 ? 'Uang muka (DP)' : /retensi/i.test(r.desc) ? 'Retensi' : i === n - 1 ? 'Pelunasan' : 'Termin ' + (i + 1), percent: num(r.percent), note: r.desc }));
     }
-    return { contract, terms };
+    return { contract, terms, visitPlan: q.tpl === 'pv' ? visitPlan(q) : null };
   }
 
-  return { DIVISIONS, INTERIOR_DIVS, KINDS, SEED_PRICES, SEED_AHSP, TEMPLATES, ahspCalc, snapshot, rabTotals, rabResources, lineAmount, quoteTotals, scheduleAmounts, fillTokens, parseTerms, newQuote, quoteFromRab, projectFromQuote };
+  return { VFREQ, visitPlan, DIVISIONS, INTERIOR_DIVS, KINDS, SEED_PRICES, SEED_AHSP, TEMPLATES, ahspCalc, snapshot, rabTotals, rabResources, lineAmount, quoteTotals, scheduleAmounts, fillTokens, parseTerms, newQuote, quoteFromRab, projectFromQuote };
 });

@@ -82,13 +82,14 @@
         <div class="s">${nf(it.qty)} ${esc(it.unit || '')} × ${rp(it.price)}${it.calc === 'fee' ? ' (biaya B)' : it.calc === 'cont' ? ' (dasar B)' : ''}</div></div><div class="amt">${rp(it.amount)}</div></div>`; }).join('')}
       <div class="row"><div class="grow"><button class="btn sm" data-act="s-qitem" data-s="${si}" data-i="-1">+ Item</button></div><div class="amt muted">Subtotal ${LET[si]} ${rp(s.total)}</div></div>`).join('');
     const rab = q.rabId ? W.byId(q.rabId) : null, proj = q.projectId ? W.byId(q.projectId) : null;
-    const sched = q.tpl === 'cf'
+    const sched = (q.tpl === 'cf' || q.tpl === 'pv')
       ? (q.mechanism || []).map((m) => `<div class="row"><div class="grow"><div class="t">${esc(m.comp)}</div><div class="s">${esc(m.when)} · ${esc(m.note)}</div></div></div>`).join('')
       : S.scheduleAmounts(q, T.contract).map((r, i) => `<div class="row"><div class="grow"><div class="t">Termin ${i + 1} · ${nf(r.percent)}%</div><div class="s">${esc(r.desc)}</div></div><div class="amt">${rp(r.amount)}</div></div>`).join('');
     const sumPct = (q.schedule || []).reduce((s, r) => s + (Number(r.percent) || 0), 0);
     return `
     <div class="actions" style="margin-top:0"><button class="btn sm" data-act="back">← Kembali</button><button class="btn sm" data-act="s-q-info">Ubah info</button><button class="btn sm" data-act="s-q-dup">Duplikat</button></div>
     <h2 style="margin-top:0">${esc(q.number)} <span class="badge ${st[1]}">${st[0]}</span></h2>
+    ${q.tpl === 'pv' ? (() => { const vp = S.visitPlan(q); return vp ? `<div class="note" style="margin-bottom:10px">Kontrak kunjungan: <b>${vp.count} kunjungan × ${rp(vp.rate)}</b> = ${rp(vp.count * vp.rate)} · jadwal ${esc(S.VFREQ[vp.freq] || '')}${vp.start ? ' · mulai ' + W.fmtDate(vp.start) : ''}. Ubah jumlah/tarif lewat item “Kunjungan Pengawasan Lapangan”, jadwal lewat Ubah info. Setelah disetujui, kunjungan dicatat & ditagih dari Widemp Proyek → Kunjungan Pengawasan.</div>` : '<div class="note" style="margin-bottom:10px">Tambahkan item bersatuan <b>kunjungan</b> (jumlah = jumlah kunjungan, harga = tarif per kunjungan).</div>'; })() : ''}
     <div class="muted" style="margin-bottom:10px">${esc(TPL.label)} · ${esc(q.client || 'Tanpa klien')}${q.projectName ? ' · ' + esc(q.projectName) : ''}${q.location ? ' · ' + esc(q.location) : ''}${q.area ? ' · ± ' + nf(q.area) + ' m²' : ''}</div>
     <div class="stat"><div class="l">${esc(TPL.totalLabel.charAt(0) + TPL.totalLabel.slice(1).toLowerCase())}</div><div class="v">${rp(T.total)}</div>
       ${q.tpl === 'cf' ? `<div class="s muted">Fee jasa ${rp(T.fee)} · estimasi biaya proyek ${rp(T.cost)}</div>` : ''}
@@ -114,10 +115,10 @@
       <div class="actions"><button class="btn sm" data-act="s-q-disc">Diskon &amp; PPN</button></div></div>
     ${q.tpl === 'desain' ? `<h2>Tahapan &amp; hasil pekerjaan</h2><div class="card">${(q.stages || []).map((s, i) => `<div class="row"><div class="grow"><div class="t">${i + 1}. ${esc(s.name)}</div><div class="s">${esc(s.result)}</div></div><div class="amt s">${esc(s.time)}</div></div>`).join('')}
       <div class="actions"><button class="btn sm" data-act="s-q-rows" data-k="stages">Ubah tahapan</button></div></div>` : ''}
-    <h2>${q.tpl === 'cf' ? 'Mekanisme pembayaran' : 'Jadwal pembayaran'}</h2>
+    <h2>${q.tpl === 'cf' || q.tpl === 'pv' ? 'Mekanisme pembayaran' : 'Jadwal pembayaran'}</h2>
     <div class="card">${sched || '<div class="empty">Belum ada.</div>'}
-      ${q.tpl !== 'cf' && Math.abs(sumPct - 100) > 0.01 ? `<div class="note">Total persen termin ${nf(sumPct)}%, belum 100%.</div>` : ''}
-      <div class="actions"><button class="btn sm" data-act="s-q-rows" data-k="${q.tpl === 'cf' ? 'mechanism' : 'schedule'}">Ubah</button></div></div>
+      ${q.tpl !== 'cf' && q.tpl !== 'pv' && Math.abs(sumPct - 100) > 0.01 ? `<div class="note">Total persen termin ${nf(sumPct)}%, belum 100%.</div>` : ''}
+      <div class="actions"><button class="btn sm" data-act="s-q-rows" data-k="${q.tpl === 'cf' || q.tpl === 'pv' ? 'mechanism' : 'schedule'}">Ubah</button></div></div>
     <h2>Lingkup, syarat &amp; ketentuan</h2>
     <div class="card"><div class="s">${esc(fillQ(q, q.scope)).slice(0, 260)}${fillQ(q, q.scope).length > 260 ? '…' : ''}</div>
       <div class="s muted" style="margin-top:6px">${S.parseTerms(q.terms).filter((t) => t.h).length} pasal syarat &amp; ketentuan</div>
@@ -161,6 +162,7 @@
       <label>Telepon / email</label><input name="contact" value="${esc(q.contact || '')}">
       <label>Nama proyek</label><input name="projectName" value="${esc(q.projectName || '')}">
       <div class="cols"><div><label>Lokasi</label><input name="location" value="${esc(q.location || '')}"></div><div><label>Luas area (m²)</label><input name="area" inputmode="decimal" value="${esc(q.area ? nf(q.area) : '')}"></div></div>
+      ${q.tpl === 'pv' ? `<div class="cols"><div><label>Jadwal kunjungan</label><select name="visitFreq">${Object.entries(S.VFREQ).map(([k, l]) => opt(k, l, (q.visitFreq || 'mingguan') === k)).join('')}</select></div><div><label>Kunjungan pertama</label><input type="date" name="visitStart" value="${esc(q.visitStart || '')}"></div></div>` : ''}
       <label>Jenis bangunan (untuk kalimat lingkup)</label><input name="buildingType" value="${esc(q.buildingType || '')}" placeholder="mis. rumah tinggal 2 lantai">
       ${q.tpl === 'cf' || q.tpl === 'desain' || q.tpl === 'pw' ? '' : '<div class="s muted">Item ber-satuan m² ikut berubah bila luas area diubah.</div>'}
       <div class="cols"><div><label>Penanda tangan</label><input name="signerName" value="${esc(q.signerName || '')}"></div><div><label>Jabatan</label><input name="signerTitle" value="${esc(q.signerTitle || '')}"></div></div>
@@ -238,12 +240,13 @@
     }
     const P = S.projectFromQuote(q);
     if (!P.contract) return W.toast('Nilai penawaran masih 0');
-    if (!confirm(`Buat proyek "${q.projectName || q.client}" dengan nilai kontrak ${rp(P.contract)} dan ${P.terms.length} termin?`)) return;
+    if (q.tpl === 'pv' && !P.visitPlan) return W.toast('Belum ada item bersatuan "kunjungan" di penawaran');
+    if (!confirm(q.tpl === 'pv' ? `Buat proyek "${q.projectName || q.client}" — pengawasan ${P.visitPlan.count} kunjungan × ${rp(P.visitPlan.rate)} (total ${rp(P.contract)})? Tagihan dibuat per kunjungan dari Widemp Proyek.` : `Buat proyek "${q.projectName || q.client}" dengan nilai kontrak ${rp(P.contract)} dan ${P.terms.length} termin?`)) return;
     const clientId = q.clientId || await ensureClient(q.client);
     const p = await W.save('project', {
       name: q.projectName || q.client || q.number, client: q.client || '', attn: q.attn || '', address: q.address || '', service: S.TEMPLATES[q.tpl].label,
-      progress: 0, contract: P.contract, status: 'aktif', createdAt: Date.now(), quoteId: q.id, clientId,
-      note: `Dari penawaran ${q.number}` + (q.tpl === 'cf' ? ' (nilai kontrak = fee jasa; biaya proyek dibayar sesuai realisasi)' : ''),
+      progress: 0, contract: P.contract, status: 'aktif', createdAt: Date.now(), quoteId: q.id, clientId, location: q.location || '', visitPlan: P.visitPlan || undefined,
+      note: `Dari penawaran ${q.number}` + (q.tpl === 'cf' ? ' (nilai kontrak = fee jasa; biaya proyek dibayar sesuai realisasi)' : q.tpl === 'pv' ? ` (pengawasan ${P.visitPlan.count} kunjungan × ${rp(P.visitPlan.rate)}, ditagih per kunjungan)` : ''),
     });
     for (let i = 0; i < P.terms.length; i++) await W.save('term', { projectId: p.id, no: i + 1, label: P.terms[i].label, percent: P.terms[i].percent, billed: false, dueDate: '', note: P.terms[i].note || '' });
     await W.save('quote', Object.assign({}, q, { status: 'disetujui', projectId: p.id, clientId, approvedAt: C.isoDate() }));
@@ -688,6 +691,7 @@
         const q = deep(curQ()), area = C.parseDec(d.area);
         Object.assign(q, { number: d.number.trim(), date: d.date, validDays: Number(d.validDays) || 14, client: d.client.trim(), attn: d.attn.trim(), address: d.address.trim(), contact: d.contact.trim(), projectName: d.projectName.trim(), location: d.location.trim(), area, buildingType: d.buildingType.trim(), signerName: d.signerName.trim(), signerTitle: d.signerTitle.trim() });
         if (area) q.sections.forEach((s) => s.items.forEach((it) => { if (it.area) it.qty = area; }));
+        if (q.tpl === 'pv') { q.visitFreq = d.visitFreq || 'mingguan'; q.visitStart = d.visitStart || ''; }
         q.clientId = await ensureClient(q.client, { pic: q.attn.split('/')[0].trim(), title: (q.attn.split('/')[1] || '').trim(), address: q.address });
         await saveQ(q); return 'done';
       }
