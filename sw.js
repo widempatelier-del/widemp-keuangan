@@ -14,6 +14,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return; // Google API dll. tidak di-cache
   if (new URL(req.url).pathname.includes('/finance/')) return; // situs demo WIDEMP FINANCE punya cache sendiri
+  if (new URL(req.url).pathname.includes('/family/')) return; // aplikasi Finance Family punya cache sendiri
   // cache dulu, perbarui di latar belakang (versi baru terpakai pada pembukaan berikutnya)
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => {
