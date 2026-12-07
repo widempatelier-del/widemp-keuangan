@@ -199,3 +199,9 @@ form[data-form=cf-ms] .termrow{grid-template-columns:1fr 70px 140px auto}
 @media(max-width:1000px){.cf-g3{grid-template-columns:1fr}}
 .cf-kpi .kk{grid-column:auto!important;grid-row:auto!important}
 @media(max-width:600px){.cf-svg{min-height:200px}.cf-kpi .kk b{font-size:15px}}
+/* RAP & margin (internal) */
+table.rg.rap td{padding:6px 8px;height:auto;font-size:13px}
+table.rg.rap td.num{text-align:right;white-space:nowrap}
+table.rg.rap td.rap-u{min-width:200px}
+table.rg.rap tr.rap-d td{background:var(--k-cream);padding:6px 8px}
+table.rg.rap .rapin{text-align:right;min-width:120px;height:30px;background:var(--k-cream)!important;border-radius:8px!important}

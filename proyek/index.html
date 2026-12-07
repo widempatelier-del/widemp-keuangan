@@ -1335,7 +1335,7 @@ function rabSource(p){
     const cur=cc[0]||base||l.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
     const key=it=>it.baseId||it.id,bm=new Map(),seen=new Set(),items=[];
     (base?base.items||[]:[]).forEach(it=>bm.set(key(it),it));
-    const mk=(it,b)=>{const total=Math.round((+it.qty||0)*(+it.price||0));return {key:key(it),div:it.division||'Lain-lain',desc:(it.desc||'(tanpa uraian)')+(it.room?' · '+it.room:''),unit:it.unit||'',qty:+it.qty||0,price:+it.price||0,total,baseTotal:b?Math.round((+b.qty||0)*(+b.price||0)):(base?0:total),isNew:!!base&&!b}};
+    const mk=(it,b)=>{const total=Math.round((+it.qty||0)*(+it.price||0)),rapP=(it.rapPrice!=null&&it.rapPrice!=='')?(+it.rapPrice||0):(+it.price||0);return {rapTotal:Math.round((+it.qty||0)*rapP),rapSet:it.rapPrice!=null&&it.rapPrice!=='',key:key(it),div:it.division||'Lain-lain',desc:(it.desc||'(tanpa uraian)')+(it.room?' · '+it.room:''),unit:it.unit||'',qty:+it.qty||0,price:+it.price||0,total,baseTotal:b?Math.round((+b.qty||0)*(+b.price||0)):(base?0:total),isNew:!!base&&!b}};
     (cur.items||[]).forEach(it=>{seen.add(key(it));items.push(mk(it,bm.get(key(it))))});
     if(base&&cur!==base)(base.items||[]).forEach(it=>{if(!seen.has(key(it)))items.push(mk(Object.assign({},it,{qty:0}),it))});
     return {src:'fin',base,cur,items};
@@ -1357,14 +1357,16 @@ function evm(p){
   const src=rabSource(p),items=src.items.filter(i=>i.total>0||i.baseTotal>0),B=items.reduce((s,i)=>s+i.total,0),B0=items.reduce((s,i)=>s+i.baseTotal,0);
   if(!B)return null;
   const C=rabCosts(p,src),t=today();
-  const rows=items.map(i=>{const [s,e]=itemPlan(p,i.key);const pf=planFrac(s,e,t),pr=progAt(p,i.key,t);const ev=i.total*pr/100,ac=(C.m[i.key]||[]).filter(x=>x.date<=t).reduce((a,x)=>a+x.amount,0);
-    return Object.assign({},i,{s,e,w:i.total/B*100,plan:Math.round(pf*1000)/10,prog:pr,ev,ac,cv:ev-ac,sv:Math.round((pr-pf*100)*10)/10})});
+  const rows=items.map(i=>{const [s,e]=itemPlan(p,i.key);const pf=planFrac(s,e,t),pr=progAt(p,i.key,t);const ev=i.total*pr/100,rapTotal=i.rapTotal!=null?i.rapTotal:i.total,rapEv=rapTotal*pr/100,ac=(C.m[i.key]||[]).filter(x=>x.date<=t).reduce((a,x)=>a+x.amount,0);
+    return Object.assign({},i,{s,e,w:i.total/B*100,plan:Math.round(pf*1000)/10,prog:pr,ev,rapTotal,rapEv,ac,cv:rapEv-ac,sv:Math.round((pr-pf*100)*10)/10})});
   let a=rows.reduce((m,r)=>r.s<m?r.s:m,rows[0].s),z=rows.reduce((m,r)=>r.e>m?r.e:m,rows[0].e);if(t>z)z=t;
   (p.rabProg||[]).forEach(e=>{if(e.w<a)a=e.w});
   const weeks=[];for(let w=monday(a);w<=z;w=addD(w,7))weeks.push(w);
-  const series=weeks.map(w=>{const we=addD(w,6);let pv=0,ev=0,ac=0;rows.forEach(r=>{pv+=r.total*planFrac(r.s,r.e,we);ev+=r.total*progAt(p,r.key,we)/100;ac+=(C.m[r.key]||[]).filter(x=>x.date<=we).reduce((s,x)=>s+x.amount,0)});return {w,we,pv:pv/B*100,ev:ev/B*100,ac:ac/B*100,past:w<=t}});
+  const RP=rows.reduce((s,r)=>s+r.rapTotal,0)||B;
+  const series=weeks.map(w=>{const we=addD(w,6);let pv=0,ev=0,ac=0;rows.forEach(r=>{pv+=r.total*planFrac(r.s,r.e,we);ev+=r.total*progAt(p,r.key,we)/100;ac+=(C.m[r.key]||[]).filter(x=>x.date<=we).reduce((s,x)=>s+x.amount,0)});return {w,we,pv:pv/B*100,ev:ev/B*100,ac:ac/RP*100,past:w<=t}});
   const EV=rows.reduce((s,r)=>s+r.ev,0),AC=rows.reduce((s,r)=>s+r.ac,0),PV=rows.reduce((s,r)=>s+r.total*r.plan/100,0);
-  return {src,rows,B,B0,EV,AC,PV,series,unalloc:C.unalloc,pPlan:Math.round(PV/B*1000)/10,pProg:Math.round(EV/B*1000)/10,pCost:Math.round(AC/B*1000)/10};
+  const REV=rows.reduce((s,r)=>s+r.rapEv,0);
+  return {src,rows,B,B0,RP,REV,EV,AC,PV,series,unalloc:C.unalloc,pPlan:Math.round(PV/B*1000)/10,pProg:Math.round(EV/B*1000)/10,pCost:Math.round(AC/RP*1000)/10};
 }
 function sCurveRab(E){
   const sr=E.series,W=660,H=250,L=40,T=12,Rr=12,Bt=30,iw=W-L-Rr,ih=H-T-Bt,n=Math.max(1,sr.length-1);
@@ -1378,34 +1380,36 @@ function sCurveRab(E){
     '<div class="small mut" style="display:flex;gap:14px;flex-wrap:wrap"><span><b style="color:#9a9388">- - -</b> Rencana (bobot RAB × jadwal)</span><span><b style="color:var(--blue)">——</b> Realisasi fisik (nilai terpasang)</span><span><b style="color:var(--bad)">——</b> Biaya aktual</span><span>M = minggu ke-</span></div>';
 }
 function evmKpis(E){
-  const cv=E.EV-E.AC,sv=Math.round((E.pProg-E.pPlan)*10)/10;
-  return '<div class="grid g4" style="margin-bottom:12px">'+kpi('Rencana s/d minggu ini',E.pPlan+'%','')+kpi('Realisasi fisik',E.pProg+'%',sv<-5?'bad':sv<0?'warn':'ok',(sv>0?'+':'')+sv+'% '+(sv<0?'terlambat':'dari rencana'))+kpi('Biaya terpakai',E.pCost+'%',E.pCost>E.pProg?'bad':'',rpS(E.AC)+' dari '+rpS(E.B))+kpi('Selisih biaya',(cv<0?'−':'+')+rpS(Math.abs(cv)),cv<0?'bad':'ok',cv<0?'boros dibanding nilai terpasang':'hemat dibanding nilai terpasang')+'</div>';
+  const cv=E.REV-E.AC,sv=Math.round((E.pProg-E.pPlan)*10)/10;
+  return '<div class="grid g4" style="margin-bottom:12px">'+kpi('Rencana s/d minggu ini',E.pPlan+'%','')+kpi('Realisasi fisik',E.pProg+'%',sv<-5?'bad':sv<0?'warn':'ok',(sv>0?'+':'')+sv+'% '+(sv<0?'terlambat':'dari rencana'))+kpi('Biaya terpakai',E.pCost+'%',E.pCost>E.pProg?'bad':'',rpS(E.AC)+' dari RAP '+rpS(E.RP))+kpi('Selisih biaya',(cv<0?'−':'+')+rpS(Math.abs(cv)),cv<0?'bad':'ok',cv<0?'boros dibanding RAP sesuai progres':'hemat dibanding RAP sesuai progres')+'</div>';
 }
 function evmProblems(E){
   const bad=E.rows.filter(r=>r.cv<-1||r.sv<-5).sort((a,b)=>(a.cv+a.sv*1e4)-(b.cv+b.sv*1e4));
   if(!bad.length)return '<div class="okbox">Tidak ada item yang boros atau terlambat.</div>';
-  return '<div class="list">'+bad.map(r=>'<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:150px">'+esc(r.desc)+'</b>'+(r.cv<-1?'<span class="tag bad">Boros '+rpS(-r.cv)+'</span>':'')+(r.sv<-5?'<span class="tag warn">Terlambat '+(-r.sv)+'%</span>':'')+'</div><div class="small mut">'+esc(r.div)+' · progres '+r.prog+'% (rencana '+r.plan+'%) · terpasang '+rpS(r.ev)+' · biaya '+rpS(r.ac)+' · anggaran '+rpS(r.total)+'</div></div>').join('')+'</div>';
+  return '<div class="list">'+bad.map(r=>'<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:150px">'+esc(r.desc)+'</b>'+(r.cv<-1?'<span class="tag bad">Boros '+rpS(-r.cv)+'</span>':'')+(r.sv<-5?'<span class="tag warn">Terlambat '+(-r.sv)+'%</span>':'')+'</div><div class="small mut">'+esc(r.div)+' · progres '+r.prog+'% (rencana '+r.plan+'%) · RAP terpasang '+rpS(r.rapEv)+' · biaya '+rpS(r.ac)+' · RAP '+rpS(r.rapTotal)+'</div></div>').join('')+'</div>';
 }
 R.rab=()=>{
-  const p=P(),src=rabSource(p),E=evm(p),loc=src.src==='local';
+  const p=P(),src=rabSource(p),E=evm(p),isLocal=src.src==='local',loc=false;
   let h='<div class="hd"><h2>RAB & Biaya</h2><span class="sp"></span>'+(src.items.length?'<button class="btn" id="rbJ">📅 Jadwal item</button><button class="btn pri" id="rbP">✓ Progres mingguan</button>':'')+(loc?'<button class="btn" id="impR">Tempel dari Excel</button><button class="btn" id="addR">+ Item</button>':'')+'</div>';
   if(src.src==='fin')h+='<div class="okbox">🔗 RAB dari aplikasi keuangan: '+(src.base?'<b>final '+esc(src.base.version||'')+'</b>':'<b>belum ditetapkan final</b>')+(src.cur&&src.cur!==src.base?' → berlaku <b>'+esc(src.cur.version||'')+' (tambah/kurang)</b>':'')+'. Ubah RAB & catat pengeluaran (pilih “Item RAB”) di aplikasi keuangan. <a href="'+FIN_URL+'">Buka</a></div>';
-  else if(p.finId&&FIN)h+='<div class="warnbox">Proyek ini belum punya RAB di aplikasi keuangan. Buat RAB di sana (kaitkan ke proyek & tetapkan final) supaya biaya aktual tersambung otomatis. Sementara ini memakai RAB lokal di bawah.</div>';
+  else h+='<div class="warnbox">'+(isLocal&&src.items.length?'<b>RAB lokal (lama), hanya baca.</b> RAB, RAP, dan biaya sekarang hanya diisi di Keuangan. Cara memindahkan: ketuk <b>Salin RAB lokal</b>, buat RAB baru di Keuangan dan tautkan ke proyek ini, buka tampilan Spreadsheet, lalu tempel di kolom Uraian. Biaya aktual lokal tidak ikut terpindah.<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" id="rbCopy">Salin RAB lokal</button><a class="btn sm" href="'+FIN_URL+'">Buka Keuangan</a></div>':'RAB, RAP, dan biaya proyek diisi di <a href="'+FIN_URL+'">Keuangan</a>. Buat RAB di sana lalu tautkan ke proyek ini.')+'</div>';
+  if(src.src==='fin'&&src.items.length){const RPs=src.items.reduce((s,i)=>s+(i.rapTotal||0),0),BB=src.items.reduce((s,i)=>s+i.total,0),cu=src.cur||{},J=Math.round(BB*(1+((+cu.ohPct||0)+(+cu.profitPct||0))/100)),M=J-RPs,ns=src.items.filter(i=>i.rapSet).length;h+='<div class="card small" style="display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center"><span>RAP (biaya pelaksanaan): <b>'+rpS(RPs)+'</b></span><span>Margin rencana: <b style="color:'+(M<0?'var(--bad)':'var(--ok)')+'">'+(M<0?'−':'')+rpS(Math.abs(M))+(J?' ('+Math.round(M/J*1000)/10+'%)':'')+'</b></span>'+(ns?'':'<span class="mut">RAP belum diisi di Keuangan, sementara memakai harga RAB</span>')+'</div>'}
   if(!src.items.length)return h+'<div class="card empty">Belum ada RAB untuk proyek ini.</div>';
   const B0=src.items.reduce((s,i)=>s+i.baseTotal,0),B=src.items.reduce((s,i)=>s+i.total,0);
   h+='<div class="grid g4" style="margin-bottom:12px">'+kpi('RAB kontrak (final)',rpS(B0),'')+kpi('Tambah / kurang',(B-B0>=0?'+':'−')+rpS(Math.abs(B-B0)),B-B0>0?'warn':B-B0<0?'ok':'')+kpi('RAB berlaku',rpS(B),'')+kpi('Nilai terpasang',E?rpS(E.EV):'0','',E?E.pProg+'% fisik':'')+'</div>';
   if(E){h+=evmKpis(E);if(E.unalloc)h+='<div class="warnbox">'+rp(E.unalloc)+' pengeluaran proyek ini di aplikasi keuangan belum dipilih “Item RAB”, jadi belum masuk perhitungan.</div>'}
   const rows=E?E.rows:[],divs=[...new Set(src.items.map(i=>i.div))];
-  h+='<div class="card tw"><table class="small"><tr><th>Uraian</th><th class="num">Anggaran</th><th class="num">Bobot</th><th class="num">Rencana</th><th class="num">Progres</th><th class="num hide-m">Terpasang</th><th class="num">Biaya</th><th class="num">Selisih</th>'+(loc?'<th></th>':'')+'</tr>';
-  divs.forEach(dv=>{const l=rows.filter(r=>r.div===dv);const sb=l.reduce((s,r)=>s+r.total,0),se=l.reduce((s,r)=>s+r.ev,0),sa=l.reduce((s,r)=>s+r.ac,0);
+  h+='<div class="card tw"><table class="small"><tr><th>Uraian</th><th class="num">Anggaran</th><th class="num">Bobot</th><th class="num">Rencana</th><th class="num">Progres</th><th class="num hide-m">RAP terpasang</th><th class="num">Biaya</th><th class="num">Selisih</th>'+(loc?'<th></th>':'')+'</tr>';
+  divs.forEach(dv=>{const l=rows.filter(r=>r.div===dv);const sb=l.reduce((s,r)=>s+r.total,0),se=l.reduce((s,r)=>s+r.rapEv,0),sa=l.reduce((s,r)=>s+r.ac,0);
     h+='<tr><td style="background:#faf8f5;font-weight:700">'+esc(dv)+'</td><td class="num" style="background:#faf8f5;font-weight:700">'+rpS(sb)+'</td><td class="num" style="background:#faf8f5">'+(E?(sb/E.B*100).toFixed(1)+'%':'')+'</td><td style="background:#faf8f5"></td><td style="background:#faf8f5"></td><td class="num hide-m" style="background:#faf8f5">'+rpS(se)+'</td><td class="num" style="background:#faf8f5">'+rpS(sa)+'</td><td class="num" style="background:#faf8f5;font-weight:700;color:'+(se-sa<-1?'var(--bad)':'var(--ok)')+'">'+(se-sa<0?'−':'')+rpS(Math.abs(se-sa))+'</td>'+(loc?'<td style="background:#faf8f5"></td>':'')+'</tr>';
-    l.forEach(r=>{const tk=r.total-r.baseTotal;h+='<tr><td>'+(loc?'<a href="#" data-er="'+r.key+'">'+esc(r.desc)+'</a>':esc(r.desc))+(r.isNew?' <span class="tag warn">tambah</span>':tk<0?' <span class="tag blue">kurang '+rpS(-tk)+'</span>':tk>0?' <span class="tag warn">+'+rpS(tk)+'</span>':'')+'<div class="mut">'+(+r.qty).toLocaleString('id-ID')+' '+esc(r.unit)+' · '+fD(r.s)+'–'+fD(r.e)+'</div></td><td class="num">'+rpS(r.total)+'</td><td class="num">'+r.w.toFixed(1)+'%</td><td class="num">'+r.plan+'%</td><td class="num" style="color:'+(r.sv<-5?'var(--warn)':'inherit')+';font-weight:600">'+r.prog+'%</td><td class="num hide-m">'+rpS(r.ev)+'</td><td class="num">'+rpS(r.ac)+'</td><td class="num" style="font-weight:700;color:'+(r.cv<-1?'var(--bad)':'var(--ok)')+'">'+(r.cv<0?'−':'')+rpS(Math.abs(r.cv))+'</td>'+(loc?'<td><button class="btn sm" data-ac="'+r.key+'">+ Biaya</button></td>':'')+'</tr>'})});
-  h+='</table></div><p class="small mut">Bobot = anggaran item ÷ total RAB. Rencana = porsi jadwal item yang sudah lewat. Terpasang = anggaran × progres. Selisih = terpasang − biaya aktual (merah = boros). Nilai RAB memakai subtotal BOQ (sebelum overhead, profit, pajak).</p>';
+    l.forEach(r=>{const tk=r.total-r.baseTotal;h+='<tr><td>'+(loc?'<a href="#" data-er="'+r.key+'">'+esc(r.desc)+'</a>':esc(r.desc))+(r.isNew?' <span class="tag warn">tambah</span>':tk<0?' <span class="tag blue">kurang '+rpS(-tk)+'</span>':tk>0?' <span class="tag warn">+'+rpS(tk)+'</span>':'')+'<div class="mut">'+(+r.qty).toLocaleString('id-ID')+' '+esc(r.unit)+' · '+fD(r.s)+'–'+fD(r.e)+'</div></td><td class="num">'+rpS(r.total)+'</td><td class="num">'+r.w.toFixed(1)+'%</td><td class="num">'+r.plan+'%</td><td class="num" style="color:'+(r.sv<-5?'var(--warn)':'inherit')+';font-weight:600">'+r.prog+'%</td><td class="num hide-m">'+rpS(r.rapEv)+'</td><td class="num">'+rpS(r.ac)+'</td><td class="num" style="font-weight:700;color:'+(r.cv<-1?'var(--bad)':'var(--ok)')+'">'+(r.cv<0?'−':'')+rpS(Math.abs(r.cv))+'</td>'+(loc?'<td><button class="btn sm" data-ac="'+r.key+'">+ Biaya</button></td>':'')+'</tr>'})});
+  h+='</table></div><p class="small mut">Bobot = anggaran item ÷ total RAB. Rencana = porsi jadwal item yang sudah lewat. RAP terpasang = RAP item × progres. Selisih = RAP terpasang − biaya aktual (merah = boros). Nilai RAB memakai subtotal BOQ (sebelum overhead, profit, pajak).</p>';
   return h;
 };
 AFTER.rab=()=>{
   const a=$('#addR');if(a)a.onclick=()=>rabForm();const i=$('#impR');if(i)i.onclick=()=>importRab();
   const j=$('#rbJ');if(j)j.onclick=()=>planForm();const pp=$('#rbP');if(pp)pp.onclick=()=>progForm();
+  const rc=$('#rbCopy');if(rc)rc.onclick=()=>{const L=rabSource(P()).items,t=L.map(i=>[String(i.desc||'').replace(/\s+/g,' '),i.qty,i.unit||'',i.price,'','',i.div||''].join('\t')).join('\n');navigator.clipboard.writeText(t).then(()=>toast(L.length+' baris disalin. Tempel di Keuangan → RAB → Spreadsheet'),()=>toast('Gagal menyalin'))};
   $$('[data-er]').forEach(b=>b.onclick=e=>{e.preventDefault();rabForm(S.rab.find(r=>r.id===b.dataset.er))});
   $$('[data-ac]').forEach(b=>b.onclick=()=>actualForm(S.rab.find(r=>r.id===b.dataset.ac)));
 };

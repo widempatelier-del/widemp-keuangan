@@ -263,6 +263,7 @@
     const canShare = !!(navigator.canShare && navigator.share);
     let body = '';
     if (view === 'grid') body = vRabGrid(r);
+    else if (view === 'rap') body = vRabRap(r);
     else if (view === 'item') {
       body = T.divs.length ? T.divs.map((g) => `<div class="sech"><b>${esc(g.name)}</b><span class="muted s">${rp(g.total)}</span></div>
         ${g.rooms.map((rm) => `${rm.name ? `<div class="subh"><b>${esc(rm.name)}</b><span class="muted s">${rp(rm.total)}</span><button class="linkbtn" data-act="s-room-ren" data-k="${esc(rm.name)}">Ganti nama</button></div>` : ''}${rm.items.map((it) => { const idx = r.items.findIndex((x) => x.id === it.id); return `<div class="row click" data-act="s-ritem" data-i="${idx}"><div class="grow"><div class="t">${esc(it.desc || '(tanpa uraian)')}${it.ahspId ? '' : ' <span class="badge">manual</span>'}</div>
@@ -294,8 +295,8 @@
       <button class="btn" data-act="s-r-quote">Buat penawaran</button>
       <button class="btn sm" data-act="s-r-cost">Overhead, profit &amp; catatan</button></div>
     ${stale ? `<div class="note">${stale} item memakai harga lama dari database. <button class="linkbtn" data-act="s-r-refresh">Perbarui harga</button></div>` : ''}
-    <div class="seg sm" style="margin:12px 0 10px"><button data-act="s-rview" data-k="grid" class="${view === 'grid' ? 'on in' : ''}">Spreadsheet</button><button data-act="s-rview" data-k="item" class="${view === 'item' ? 'on in' : ''}">Item</button><button data-act="s-rview" data-k="div" class="${view === 'div' ? 'on in' : ''}">Rekap divisi</button><button data-act="s-rview" data-k="res" class="${view === 'res' ? 'on in' : ''}">Material &amp; upah</button></div>
-    ${view === 'grid' ? body : `<div class="card">${body}</div>`}
+    <div class="seg sm" style="margin:12px 0 10px"><button data-act="s-rview" data-k="grid" class="${view === 'grid' ? 'on in' : ''}">Spreadsheet</button><button data-act="s-rview" data-k="item" class="${view === 'item' ? 'on in' : ''}">Item</button><button data-act="s-rview" data-k="div" class="${view === 'div' ? 'on in' : ''}">Rekap divisi</button><button data-act="s-rview" data-k="res" class="${view === 'res' ? 'on in' : ''}">Material &amp; upah</button><button data-act="s-rview" data-k="rap" class="${view === 'rap' ? 'on in' : ''}">RAP &amp; margin</button></div>
+    ${view === 'grid' || view === 'rap' ? body : `<div class="card">${body}</div>`}
     ${r.projectId && W.byId(r.projectId) && !W.byId(r.projectId).deleted ? `<div class="actions"><button class="btn sm" data-act="open-project" data-id="${r.projectId}">Buka proyek</button></div>` : ''}
     <div class="actions"><button class="btn sm danger" data-act="s-r-del">Hapus RAB</button></div>
     ${view === 'item' && !r.final ? '<button class="fab" data-act="s-ritem" data-i="-1" aria-label="Tambah item">+</button>' : ''}`;
@@ -593,6 +594,10 @@
       case 's-r-info': rabInfoForm(curR()); return true;
       case 's-r-cost': if (lockedR()) return true; rabCostForm(curR()); return true;
       case 's-rview': go({ rView: el.dataset.k }); return true;
+      case 's-rap-bulk': { const v = prompt('Isi RAP semua item = harga satuan RAB dikurangi berapa persen?\nContoh: 10 → RAP = 90% harga RAB. Isian RAP yang sudah ada ikut diganti.', '10'); if (v == null) return true;
+        const pc = C.parseDec(v); if (Number.isNaN(pc) || pc < 0 || pc >= 100) { W.toast('Persen tidak valid'); return true; }
+        const r = deep(curR()); (r.items || []).forEach((it) => { it.rapPrice = Math.round((Number(it.price) || 0) * (1 - pc / 100)); }); await W.save('rab', r); W.render(); W.toast('RAP diisi ' + nf(100 - pc) + '% dari harga RAB'); return true; }
+      case 's-rap-clear': { if (!confirm('Kosongkan semua harga RAP? RAP kembali sama dengan harga RAB.')) return true; const r = deep(curR()); (r.items || []).forEach((it) => { delete it.rapPrice; }); await W.save('rab', r); W.render(); return true; }
       case 's-rg-menu': e.stopPropagation(); rgMenu(id, el); return true;
       case 's-rg-up': case 's-rg-down': case 's-rg-dup': case 's-rg-ins': case 's-rg-del': case 's-rg-form': rgOp(a, id); return true;
       case 's-rg-add': { const tb = $('.rg tbody'); for (let k = 0; k < 10; k++) tb.insertAdjacentHTML('beforeend', rgRow({}, tb.children.length + 1, false)); return true; }
@@ -816,6 +821,54 @@
         <tr class="g"><td colspan="5">Grand total</td><td id="rgGrand">${rp(T.grand)}</td><td colspan="5"></td></tr></tfoot></table></div>
       ${lock ? '' : '<div class="actions"><button class="btn sm" data-act="s-rg-add">+ Tambah 10 baris</button></div>'}`;
   }
+
+  /* ---------- RAP (rencana anggaran pelaksanaan) — internal, tidak masuk PDF ---------- */
+  const rapOf = (it) => (it.rapPrice != null && it.rapPrice !== '' ? Number(it.rapPrice) || 0 : Number(it.price) || 0);
+  function rapCalc(r) {
+    const T = S.rabTotals(r), mk = 1 + T.markup, act = {}, keys = new Set();
+    const txs = r.projectId ? W.of('tx').filter((t) => t.kind === 'out' && t.projectId === r.projectId) : [];
+    const rows = T.items.map((it) => { const key = it.baseId || it.id; keys.add(key); const rp1 = rapOf(it), rapT = Math.round((Number(it.qty) || 0) * rp1), jual = Math.round(it.total * mk);
+      return { it, key, idx: (r.items || []).findIndex((x) => x.id === it.id), rp1, rapT, jual, margin: jual - rapT, set: it.rapPrice != null && it.rapPrice !== '' }; });
+    txs.forEach((t) => { if (t.rabItemId && keys.has(t.rabItemId)) act[t.rabItemId] = (act[t.rabItemId] || 0) + (Number(t.amount) || 0); });
+    const unalloc = txs.filter((t) => !(t.rabItemId && keys.has(t.rabItemId))).reduce((s2, t) => s2 + (Number(t.amount) || 0), 0);
+    rows.forEach((x) => { x.ac = act[x.key] || 0; });
+    const jual = T.subtotal + T.overhead + T.profit, rap = rows.reduce((s2, x) => s2 + x.rapT, 0), ac = rows.reduce((s2, x) => s2 + x.ac, 0);
+    return { T, rows, jual, rap, margin: jual - rap, pct: jual ? (jual - rap) / jual * 100 : 0, ac, unalloc, linked: !!r.projectId, nSet: rows.filter((x) => x.set).length };
+  }
+  function vRabRap(r) {
+    const K = rapCalc(r), neg = (v) => (v < 0 ? ' style="color:var(--bad,#b3392f)"' : '');
+    const divs = []; K.rows.forEach((x) => { const d = x.it.division || 'Lain-lain'; let g = divs.find((y) => y.n === d); if (!g) { g = { n: d, l: [] }; divs.push(g); } g.l.push(x); });
+    return `<div class="note">RAP = biaya riil pelaksanaan (harga beli material, borongan/upah tukang). <b>Hanya untuk internal</b>: tidak muncul di PDF RAB maupun penawaran. Kolom RAP kosong = sama dengan harga satuan RAB. Tetap bisa diubah walau RAB sudah final.</div>
+    <div class="grid g4" style="margin:10px 0">
+      <div class="stat"><div class="l">Nilai jual (tanpa pajak)</div><div class="v">${rp(K.jual)}</div></div>
+      <div class="stat"><div class="l">Total RAP</div><div class="v">${rp(K.rap)}</div><div class="s muted">${K.nSet} dari ${K.rows.length} item diisi</div></div>
+      <div class="stat"><div class="l">Margin rencana</div><div class="v"${neg(K.margin)}>${rp(K.margin)}</div><div class="s muted">${nf(Math.round(K.pct * 10) / 10)}% dari nilai jual</div></div>
+      <div class="stat"><div class="l">Biaya aktual</div><div class="v"${neg(K.rap - K.ac)}>${rp(K.ac)}</div><div class="s muted">${K.linked ? (K.rap ? nf(Math.round(K.ac / K.rap * 1000) / 10) + '% dari RAP' : '') : 'RAB belum ditautkan ke proyek'}</div></div></div>
+    ${K.unalloc ? `<div class="note">${rp(K.unalloc)} pengeluaran proyek ini belum dipilih "Item RAB", jadi belum terhitung per item.</div>` : ''}
+    <div class="actions" style="margin:0 0 10px"><button class="btn sm" data-act="s-rap-bulk">Isi RAP cepat (harga RAB − %)</button>${K.nSet ? '<button class="btn sm" data-act="s-rap-clear">Kosongkan semua RAP</button>' : ''}<span class="muted s" id="rapSt"></span></div>
+    <div class="rg-wrap"><table class="rg rap"><thead><tr><th>Uraian</th><th>Vol</th><th>Harga jual/sat</th><th>Harga RAP/sat</th><th>Total RAP</th><th>Margin</th><th>Aktual</th></tr></thead><tbody>
+    ${divs.map((g) => `<tr class="rap-d"><td colspan="7"><b>${esc(g.n)}</b></td></tr>` + g.l.map((x) => `<tr><td class="rap-u">${esc(x.it.desc || '(tanpa uraian)')}${x.it.room ? `<div class="s muted">${esc(x.it.room)}</div>` : ''}</td>
+      <td class="num">${nf(x.it.qty)} ${esc(x.it.unit || '')}</td><td class="num">${rp(Math.round((Number(x.it.price) || 0) * (1 + K.T.markup)))}</td>
+      <td><input class="rapin" inputmode="numeric" data-i="${x.idx}" value="${x.set ? esc(nf(x.it.rapPrice)) : ''}" placeholder="${esc(nf(x.it.price))}" aria-label="Harga RAP ${esc(x.it.desc || '')}"></td>
+      <td class="num">${rp(x.rapT)}</td><td class="num"${neg(x.margin)}>${rp(x.margin)}</td><td class="num"${x.ac > x.rapT ? neg(-1) : ''}>${x.ac ? rp(x.ac) : '–'}</td></tr>`).join('')).join('') || '<tr><td colspan="7" class="muted">Belum ada item.</td></tr>'}
+    </tbody></table></div>
+    <p class="s muted">Harga jual/sat sudah termasuk overhead &amp; profit. Margin = nilai jual item − total RAP. Aktual diambil dari pengeluaran proyek yang memilih item RAB ini.</p>`;
+  }
+  async function rapSave(i, raw) {
+    const r = deep(curR()); if (!r || !r.items || !r.items[i]) return;
+    const t = String(raw || '').trim();
+    if (!t) delete r.items[i].rapPrice; else { const v = C.parseNum(t); if (Number.isNaN(v) || v < 0) { W.toast('Harga RAP tidak valid'); return; } r.items[i].rapPrice = v; }
+    await W.save('rab', r);
+  }
+  document.addEventListener('change', (e) => {
+    const i = e.target; if (!i.classList || !i.classList.contains('rapin')) return;
+    const idx = Number(i.dataset.i), val = i.value;
+    setTimeout(async () => { const a = document.activeElement, nx = a && a.classList && a.classList.contains('rapin') ? a.dataset.i : null;
+      await rapSave(idx, val); W.render();
+      if (nx != null) { const n = document.querySelector('.rapin[data-i="' + nx + '"]'); if (n) { n.focus(); n.select(); } } }, 0);
+  });
+  document.addEventListener('keydown', (e) => { const i = e.target; if (e.key !== 'Enter' || !i.classList || !i.classList.contains('rapin')) return; e.preventDefault();
+    const all = [...document.querySelectorAll('.rapin')], n = all[all.indexOf(i) + 1]; if (n) n.focus(); else i.blur(); });
   let rgTimer = null;
   function rgRead(tr) { const o = {}; tr.querySelectorAll('input[data-c]').forEach((i) => { o[i.dataset.c] = i.value; }); return o; }
   const rgEmpty = (o) => !Object.values(o).some((v) => String(v).trim());
@@ -919,9 +972,9 @@
     } catch (err) { W.toast('Gagal impor: ' + err.message); }
   }
   // event spreadsheet (didaftarkan sekali)
-  document.addEventListener('input', (e) => { const i = e.target; if (!i.closest || !i.closest('table.rg') || i.readOnly) return; rgLive(i.closest('tr')); rgQueue(); });
+  document.addEventListener('input', (e) => { const i = e.target; if (!i.closest || !i.closest('table.rg') || i.closest('table.rap') || i.readOnly) return; rgLive(i.closest('tr')); rgQueue(); });
   document.addEventListener('keydown', (e) => {
-    const i = e.target; if (!i.closest || !i.closest('table.rg')) return;
+    const i = e.target; if (!i.closest || !i.closest('table.rg') || i.closest('table.rap')) return;
     const tr = i.closest('tr'), c = i.dataset.c;
     if (e.key === 'Enter' || (e.key === 'ArrowDown' && !e.altKey)) { e.preventDefault(); let n = e.shiftKey ? tr.previousElementSibling : tr.nextElementSibling; if (!n && !e.shiftKey && !i.readOnly) { rgCommit(); n = tr.nextElementSibling; } rgFocus(n, c); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); rgFocus(tr.previousElementSibling, c); }
