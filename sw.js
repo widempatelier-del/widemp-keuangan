@@ -1,5 +1,5 @@
 /* Service worker: aplikasi tetap terbuka tanpa internet */
-const CACHE = 'widemp-v34';
+const CACHE = 'widemp-v35';
 const SHELL = ['./', 'index.html', 'style.css', 'theme.css', 'keu-studio.css', 'motion.js', 'xlsx-read.js', 'xlsx-write.js', 'core.js', 'sync.js', 'pdf-assets.js', 'pdf.js', 'laporan-pdf.js', 'studio-core.js', 'studio-pdf.js', 'studio.js', 'costfee.js', 'app.js', 'assets/montserrat-R.ttf', 'assets/montserrat-M.ttf', 'assets/montserrat-B.ttf', 'assets/montserrat-I.ttf', 'assets/logo-mark.png', 'assets/logo.png', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,16 +15,13 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return; // Google API dll. tidak di-cache
   if (new URL(req.url).pathname.includes('/finance/')) return; // situs demo WIDEMP FINANCE punya cache sendiri
   if (new URL(req.url).pathname.includes('/family/')) return; // aplikasi Finance Family punya cache sendiri
-  // cache dulu, perbarui di latar belakang (versi baru terpakai pada pembukaan berikutnya)
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      const net = fetch(req)
-        .then((res) => {
-          if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-          return res;
-        })
-        .catch(() => hit);
-      return hit || net;
-    })
-  );
+  // jaringan dulu (selalu versi terbaru), cadangan cache bila offline / lambat
+  e.respondWith((async () => {
+    const hit = caches.match(req, { ignoreSearch: true });
+    try {
+      const res = await Promise.race([fetch(req, { cache: 'no-cache' }), new Promise((_, rej) => setTimeout(() => rej(new Error('lambat')), 4000))]);
+      if (res && res.ok) { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return res; }
+      return (await hit) || res;
+    } catch (err) { const h = await hit; if (h) return h; return fetch(req); }
+  })());
 });

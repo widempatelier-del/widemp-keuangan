@@ -1085,12 +1085,16 @@ function prodForm(x){const isNew=!x;
 
 /* ---- Jadwal: ubah progres tahap dengan slider (nyaman di HP) ---- */
 function quickPhases(){const p=P();if(!p||!p.phases.length)return '';const t=today();
-  return '<div class="card st-quick"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h3 style="flex:1">Update progres cepat</h3><span class="small mut hide-m">geser, atau ketuk nama untuk mengubah</span><button class="btn sm" id="qpAdd">+ Tahap</button></div>'+
+  return '<div class="card st-quick"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h3 style="flex:1">Update progres cepat</h3><span class="small mut hide-m">geser, atau ketuk nama untuk mengubah</span><button class="btn sm" id="qpPdf">⤓ PDF</button><button class="btn sm" id="qpAdd">+ Tahap</button></div>'+
     p.phases.map(f=>{const pr=+f.progress||0;return '<div class="st-qrow'+(pr<100&&f.end<t?' late':'')+'"><div class="st-qn" data-qe="'+f.id+'" role="button" tabindex="0" title="Ubah nama, tanggal & progres"><b>✎ '+esc(f.name.replace(' (Detail Engineering Design)',''))+'</b><span class="small mut">'+fD(f.start)+' – '+fD(f.end)+'</span></div><input type="range" min="0" max="100" step="5" value="'+pr+'" data-qp="'+f.id+'"><output data-qo="'+f.id+'" title="Ketuk untuk isi angka">'+pr+'%</output></div>'}).join('')+'</div>'}
 function bindQuick(){const qa=$('#qpAdd');if(qa)qa.onclick=()=>phaseForm();
   $$('[data-qe]').forEach(n=>{const go=()=>phaseForm(P().phases.find(x=>x.id===n.dataset.qe));n.onclick=go;n.onkeydown=e=>{if(e.key==='Enter')go()}});
   $$('[data-qo]').forEach(o=>o.onclick=()=>{const p=P(),f=p.phases.find(x=>x.id===o.dataset.qo);const v=prompt('Progres '+f.name+' (0–100%)',f.progress||0);if(v==null)return;const n=Math.max(0,Math.min(100,Math.round(+String(v).replace(/[^\d.]/g,'')||0)));f.progress=n;p.progAt=Date.now();save(f.name+' → '+n+'%')});
-  $$('[data-qp]').forEach(r=>{const o=r.nextElementSibling;r.oninput=()=>{o.textContent=r.value+'%'};r.onchange=()=>{const p=P(),f=p.phases.find(x=>x.id===r.dataset.qp);f.progress=+r.value;p.progAt=Date.now();save(f.name+' → '+r.value+'%')}})}
+  $$('[data-qp]').forEach(r=>{const o=r.nextElementSibling;let tm=null;
+    const commit=()=>{clearTimeout(tm);const p=P(),f=p&&p.phases.find(x=>x.id===r.dataset.qp);if(!f)return;const v=+r.value;if(v===(+f.progress||0))return;f.progress=v;p.progAt=Date.now();save(f.name+' → '+v+'%')};
+    r.oninput=()=>{o.textContent=r.value+'%';clearTimeout(tm);tm=setTimeout(commit,900)};
+    r.onchange=commit;r.addEventListener('pointerup',()=>setTimeout(commit,50));r.addEventListener('touchend',()=>setTimeout(commit,50),{passive:true});r.addEventListener('blur',commit)});
+  const qpp=$('#qpPdf');if(qpp)qpp.onclick=()=>progForm(P());}
 
 /* ---- tabel jadi kartu di HP ---- */
 function cardTables(){if(window.innerWidth>760)return;$$('#view table').forEach(tb=>{if(tb.closest('.gantt')||tb.dataset.cards)return;const hs=[...tb.querySelectorAll('tr:first-child th')].map(th=>th.textContent.trim());if(hs.length<3)return;tb.dataset.cards=1;tb.classList.add('mcards');
@@ -1106,7 +1110,7 @@ function weekRange(){const d=new Date();const day=(d.getDay()+6)%7;const m=iso(n
 /* ---- Jadwal / Gantt ---- */
 R.jadwal=()=>{
   const p=P(),t=today();
-  let h='<div class="hd"><h2>Jadwal & Gantt</h2><span class="sp"></span><label class="chk" style="margin:0"><input type="checkbox" id="shT"'+(UI.showTasks?' checked':'')+'> Tampilkan tugas</label><button class="btn" id="edP">Edit proyek</button><button class="btn pri" id="addF">+ Tahap</button></div>';
+  let h='<div class="hd"><h2>Jadwal & Gantt</h2><span class="sp"></span><label class="chk" style="margin:0"><input type="checkbox" id="shT"'+(UI.showTasks?' checked':'')+'> Tampilkan tugas</label><button class="btn" id="edP">Edit proyek</button><button class="btn" id="progPdfB">⤓ PDF progres</button><button class="btn pri" id="addF">+ Tahap</button></div>';
   if(p.note||p.service)h+='<div class="card small" style="padding:10px 14px">'+(p.service?'<span class="tag acc">'+esc(p.service)+'</span> ':'')+esc(p.client||'')+(p.location?' · '+esc(p.location):'')+(p.note?'<div class="mut" style="margin-top:4px;white-space:pre-wrap">'+esc(p.note)+'</div>':'')+'</div>';
   h+='<div class="grid g4" style="margin-bottom:14px">'+kpi('Progres total',progOf(p)+'%','')+kpi('Tahap berjalan',(curPhase(p)||{}).name||'-','')+kpi('Mulai',fD(p.start),'')+kpi('Target selesai',fD(p.phases.length?p.phases.reduce((m,f)=>f.end>m?f.end:m,p.phases[0].end):''),'')+'</div>';
   if(!p.phases.length)return h+'<div class="card empty">Belum ada tahap. Tambahkan tahap Concept Design, 3D, DED, Konstruksi, dan Handover.</div>';
@@ -1136,6 +1140,7 @@ AFTER.jadwal=()=>{bindQuick();
   $('#shT').onchange=e=>{UI.showTasks=e.target.checked;render()};
   $('#edP').onclick=()=>newProject(P());
   $('#addF').onclick=()=>phaseForm();
+  $('#progPdfB').onclick=()=>progForm(P());
   $$('[data-f]').forEach(b=>b.onclick=()=>phaseForm(P().phases.find(f=>f.id===b.dataset.f)));
   $$('[data-ef]').forEach(b=>b.onclick=e=>{e.preventDefault();phaseForm(P().phases.find(f=>f.id===b.dataset.ef))});
 };
@@ -1883,6 +1888,36 @@ function kitExtra(k,W){
       if(col===1){k.y+=rowH;rowH=0;col=0}else col=1});if(col===1)k.y+=rowH;k.y+=6;return imgs.length};
   return k;
 }
+function progForm(p){if(!p||!p.phases.length)return toast('Belum ada tahap');
+  openForm({title:'Laporan progres untuk klien',values:{date:today(),photos:true,how:'dl'},fields:[
+    {k:'date',label:'Tanggal laporan',type:'date',half:1},{k:'how',label:'Setelah dibuat',type:'select',half:1,options:[['dl','Unduh PDF'],['share','Bagikan (WhatsApp, dll.)']]},
+    {k:'note',label:'Catatan untuk klien (opsional)',type:'textarea',ph:'mis. Concept design menunggu masukan klien; rendering dimulai Senin.'},
+    {k:'photos',label:'Sertakan foto terbaru dari laporan lapangan',type:'checkbox'}],
+    onSubmit:v=>{progPdf(p,v);}})}
+async function progPdf(p,o){
+  o=o||{};try{toast('Menyiapkan PDF…');await loadPdfLib();const W=window.WidempPDF,t=o.date||today();
+    const ph=p.phases.slice().sort((a,b)=>a.start<b.start?-1:1),ac=progOf(p),pl=planAt(p,t),dev=Math.round((ac-pl)*10)/10,cur=curPhase(p),end=ph.reduce((m,f)=>f.end>m?f.end:m,ph[0].end),st0=ph.reduce((m,f)=>f.start<m?f.start:m,ph[0].start);
+    const k=kitExtra(pdfKit(W,'LAPORAN PROGRES PROYEK',p.name+' · per '+fD(t)),W);k.head();const d=k.d,C=k.C;
+    k.kv([['Proyek',p.name],['Klien',p.client||'-'],['Tanggal laporan',fD(t)]]);
+    k.kv([['Progres total',ac+'%'],['Rencana s/d hari ini',pl+'%'],['Deviasi',(dev>0?'+':'')+dev+'%'],['Tahap berjalan',(cur&&cur.name)||'-']]);
+    k.kv([['Mulai',fD(st0)],['Target selesai',fD(end)],['Status',ac>=100?'Selesai':dev<-5?'Terlambat':dev>5?'Lebih cepat':'Sesuai jadwal']]);
+    // bar progres total
+    k.need(30);d.rect(k.X0,k.y,k.TW,10,'#efe7dc');d.rect(k.X0,k.y,k.TW*Math.min(1,ac/100),10,C.dark);const px=k.X0+k.TW*Math.min(1,pl/100);d.line(px,k.y-3,px,k.y+13,'#b0623f',1.2);d.text('rencana '+pl+'%',Math.min(px,k.X1-50),k.y+22,{size:6.5,color:'#b0623f'});k.y+=32;
+    // gantt
+    k.sec('Jadwal & progres per tahap');const span=Math.max(1,dd(st0,end)),LW=150,GX=k.X0+LW,GW=k.TW-LW-34,xd=x=>GX+GW*Math.max(0,Math.min(1,dd(st0,x)/span));
+    k.need(26);const mths=[];for(let m=new Date(st0+'T00:00');iso(m)<=end;m=new Date(m.getFullYear(),m.getMonth(),m.getDate()+Math.max(1,Math.ceil(span/6))))mths.push(iso(m));
+    mths.forEach(x=>{d.text(fD(x),xd(x),k.y+6,{size:6.2,color:C.gray});d.line(xd(x),k.y+10,xd(x),k.y+14,C.line,0.5)});k.y+=16;
+    ph.forEach(f=>{k.need(20);const pr=+f.progress||0,late=pr<100&&f.end<t;const nm=W.wrap(f.name,'R',7.6,LW-8)[0];d.text(nm,k.X0,k.y+10,{size:7.6,color:late?'#a4553a':C.text});
+      const x1=xd(f.start),x2=Math.max(x1+3,xd(f.end));d.rect(x1,k.y+3,x2-x1,9,'#e8dccd');d.rect(x1,k.y+3,(x2-x1)*pr/100,9,late?'#a4553a':C.dark);d.text(pr+'%',k.X1,k.y+10,{size:7.4,font:'B',align:'right',color:C.dark});k.y+=18});
+    if(t>=st0&&t<=end){const tx=xd(t);d.line(tx,k.y-ph.length*18-4,tx,k.y,'#b0623f',0.8,[2,2]);d.text('hari ini',tx+2,k.y+7,{size:6,color:'#b0623f'})}k.y+=14;
+    k.sec('Rincian tahap');k.table([{l:'Tahap',w:3},{l:'Mulai',w:1.2},{l:'Selesai',w:1.2},{l:'Progres',w:.9,r:1},{l:'Status',w:1.4},{l:'Persetujuan klien',w:1.5}],
+      ph.map(f=>{const pr=+f.progress||0;return [f.name,fD(f.start),fD(f.end),pr+'%',pr>=100?'Selesai':f.end<t?'Terlambat':f.start<=t?'Berjalan':'Belum mulai',f.milestone?(approved(f)?'Disetujui':pr>=100?'Menunggu persetujuan':'-'):'-']}));
+    if(o.note&&o.note.trim()){k.sec('Catatan');k.para(o.note.trim())}
+    if(o.photos){const L=[];S.reports.filter(r=>r.pid===p.id&&r.date<=t).sort((a,b)=>a.date<b.date?1:-1).forEach(r=>(r.photos||[]).forEach(u=>L.push({u,c:fD(r.date)+(r.work?' · '+r.work:'')})));await k.photos(L.slice(0,6),'Foto terbaru')}
+    k.sign('Widemp Atelier','Klien');
+    await savePdf(k.finish('Laporan progres '+p.name),'Laporan_Progres_'+p.name.replace(/[^\w]+/g,'_')+'_'+t+'.pdf',o.how==='share'?'share':'dl');
+  }catch(e){console.error(e);toast('Gagal membuat PDF: '+e.message)}
+}
 async function weekPdf(p,a,t,txt){
   try{toast('Menyiapkan PDF…');await loadPdfLib();const W=window.WidempPDF;
     const rs=S.reports.filter(r=>r.pid===p.id&&r.date>=a&&r.date<=t).sort((x,y)=>x.date<y.date?-1:1),ins=S.insp.filter(x=>x.pid===p.id&&x.date>=a&&x.date<=t);
@@ -2220,9 +2255,9 @@ function pdfKit(W,title,sub){
   k.finish=name=>{const n=d.pages.length;d.pages.forEach((ops,i)=>{d.ops=ops;d.line(X0,PH-34,X1,PH-34,C.line,0.5);d.text('Widemp Atelier · '+title,X0,PH-22,{size:7,color:C.gray});d.text('Halaman '+(i+1)+' / '+n,X1,PH-22,{size:7,color:C.gray,align:'right'})});return d.build(name||title)};
   return k;
 }
-async function savePdf(blob,name){
+async function savePdf(blob,name,mode){
   blob=await blob;
-  if(navigator.share&&/Android|iPhone|iPad/i.test(navigator.userAgent)){try{const f=new File([blob],name,{type:'application/pdf'});if(!navigator.canShare||navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}}
+  if(mode!=='dl'&&navigator.share&&/Android|iPhone|iPad/i.test(navigator.userAgent)){try{const f=new File([blob],name,{type:'application/pdf'});if(!navigator.canShare||navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}}
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('PDF diunduh: '+name);
 }
 async function gajiPdf(x,kind,wid){

@@ -1,5 +1,5 @@
 /* Service worker Pemantau Proyek: aplikasi tetap terbuka tanpa internet */
-const CACHE = 'widemp-proyek-v16';
+const CACHE = 'widemp-proyek-v17';
 const SHELL = ['./', 'index.html', 'manifest.json', '../icon.svg', '../icon-180.png', '../icon-192.png', '../icon-512.png', '../theme.css', '../motion.js', '../pdf-assets.js', '../pdf.js', '../assets/montserrat-R.ttf', '../assets/montserrat-M.ttf', '../assets/montserrat-B.ttf', '../assets/montserrat-I.ttf'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
@@ -10,10 +10,13 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return; // Google API & font tidak di-cache
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      const net = fetch(req).then((res) => { if (res && res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone())); return res; }).catch(() => hit);
-      return hit || net;
-    })
-  );
+  // jaringan dulu (selalu versi terbaru), cadangan cache bila offline / lambat
+  e.respondWith((async () => {
+    const hit = caches.match(req, { ignoreSearch: true });
+    try {
+      const res = await Promise.race([fetch(req, { cache: 'no-cache' }), new Promise((_, rej) => setTimeout(() => rej(new Error('lambat')), 4000))]);
+      if (res && res.ok) { const cp = res.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return res; }
+      return (await hit) || res;
+    } catch (err) { const h = await hit; if (h) return h; return fetch(req); }
+  })());
 });
