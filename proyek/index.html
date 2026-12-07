@@ -193,6 +193,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
   .rep .kpi{border:1px solid #ccc}.rs{break-after:avoid}.rt tr{break-inside:avoid}svg{max-height:260px}
   #view>.card:not(.rep){display:none}
 }
+.st-qn[data-qe]{cursor:pointer;border-radius:8px}.st-qn[data-qe]:hover b{text-decoration:underline}.st-qn[data-qe] b{font-weight:600}output[data-qo]{cursor:pointer;text-decoration:underline dotted}@media(max-width:760px){.hide-m{display:none}}
 </style>
 <link rel="stylesheet" href="../theme.css">
 <style id="pryv2">
@@ -1084,9 +1085,12 @@ function prodForm(x){const isNew=!x;
 
 /* ---- Jadwal: ubah progres tahap dengan slider (nyaman di HP) ---- */
 function quickPhases(){const p=P();if(!p||!p.phases.length)return '';const t=today();
-  return '<div class="card st-quick"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h3 style="flex:1">Update progres cepat</h3><span class="small mut">geser lalu lepas</span></div>'+
-    p.phases.map(f=>{const pr=+f.progress||0;return '<div class="st-qrow'+(pr<100&&f.end<t?' late':'')+'"><div class="st-qn"><b>'+esc(f.name.replace(' (Detail Engineering Design)',''))+'</b><span class="small mut">'+fD(f.start)+' – '+fD(f.end)+'</span></div><input type="range" min="0" max="100" step="5" value="'+pr+'" data-qp="'+f.id+'"><output>'+pr+'%</output></div>'}).join('')+'</div>'}
-function bindQuick(){$$('[data-qp]').forEach(r=>{const o=r.nextElementSibling;r.oninput=()=>{o.textContent=r.value+'%'};r.onchange=()=>{const p=P(),f=p.phases.find(x=>x.id===r.dataset.qp);f.progress=+r.value;p.progAt=Date.now();save(f.name+' → '+r.value+'%')}})}
+  return '<div class="card st-quick"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h3 style="flex:1">Update progres cepat</h3><span class="small mut hide-m">geser, atau ketuk nama untuk mengubah</span><button class="btn sm" id="qpAdd">+ Tahap</button></div>'+
+    p.phases.map(f=>{const pr=+f.progress||0;return '<div class="st-qrow'+(pr<100&&f.end<t?' late':'')+'"><div class="st-qn" data-qe="'+f.id+'" role="button" tabindex="0" title="Ubah nama, tanggal & progres"><b>✎ '+esc(f.name.replace(' (Detail Engineering Design)',''))+'</b><span class="small mut">'+fD(f.start)+' – '+fD(f.end)+'</span></div><input type="range" min="0" max="100" step="5" value="'+pr+'" data-qp="'+f.id+'"><output data-qo="'+f.id+'" title="Ketuk untuk isi angka">'+pr+'%</output></div>'}).join('')+'</div>'}
+function bindQuick(){const qa=$('#qpAdd');if(qa)qa.onclick=()=>phaseForm();
+  $$('[data-qe]').forEach(n=>{const go=()=>phaseForm(P().phases.find(x=>x.id===n.dataset.qe));n.onclick=go;n.onkeydown=e=>{if(e.key==='Enter')go()}});
+  $$('[data-qo]').forEach(o=>o.onclick=()=>{const p=P(),f=p.phases.find(x=>x.id===o.dataset.qo);const v=prompt('Progres '+f.name+' (0–100%)',f.progress||0);if(v==null)return;const n=Math.max(0,Math.min(100,Math.round(+String(v).replace(/[^\d.]/g,'')||0)));f.progress=n;p.progAt=Date.now();save(f.name+' → '+n+'%')});
+  $$('[data-qp]').forEach(r=>{const o=r.nextElementSibling;r.oninput=()=>{o.textContent=r.value+'%'};r.onchange=()=>{const p=P(),f=p.phases.find(x=>x.id===r.dataset.qp);f.progress=+r.value;p.progAt=Date.now();save(f.name+' → '+r.value+'%')}})}
 
 /* ---- tabel jadi kartu di HP ---- */
 function cardTables(){if(window.innerWidth>760)return;$$('#view table').forEach(tb=>{if(tb.closest('.gantt')||tb.dataset.cards)return;const hs=[...tb.querySelectorAll('tr:first-child th')].map(th=>th.textContent.trim());if(hs.length<3)return;tb.dataset.cards=1;tb.classList.add('mcards');
