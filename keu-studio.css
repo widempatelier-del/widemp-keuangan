@@ -205,3 +205,10 @@ table.rg.rap td.num{text-align:right;white-space:nowrap}
 table.rg.rap td.rap-u{min-width:200px}
 table.rg.rap tr.rap-d td{background:var(--k-cream);padding:6px 8px}
 table.rg.rap .rapin{text-align:right;min-width:120px;height:30px;background:var(--k-cream)!important;border-radius:8px!important}
+/* rumus RAB */
+.rg .rg-L{display:inline-block;min-width:16px;padding:0 4px;margin-right:2px;border-radius:4px;background:rgba(122,82,54,.12);font-size:10px;font-weight:700;opacity:.8}
+.rg input.fx{background-image:linear-gradient(225deg,#5f7a45 0 5px,transparent 5px);background-repeat:no-repeat}
+.rg input.fx:focus{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.rg-fx{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:6px 10px;margin:6px 0;border-radius:8px;background:var(--wd-card,#fffdf9);border:1px solid var(--wd-line,#e8e0d6);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-x:auto;white-space:nowrap}
+.rg-fx b{color:#5f7a45;font-style:italic}
+.rg-tip code{background:rgba(122,82,54,.08);padding:0 4px;border-radius:4px;font-size:12px}

@@ -1,6 +1,6 @@
 /* Service worker: aplikasi tetap terbuka tanpa internet */
-const CACHE = 'widemp-v36';
-const SHELL = ['./', 'index.html', 'style.css', 'theme.css', 'keu-studio.css', 'motion.js', 'xlsx-read.js', 'xlsx-write.js', 'core.js', 'sync.js', 'pdf-assets.js', 'pdf.js', 'laporan-pdf.js', 'studio-core.js', 'studio-pdf.js', 'studio.js', 'costfee.js', 'app.js', 'assets/montserrat-R.ttf', 'assets/montserrat-M.ttf', 'assets/montserrat-B.ttf', 'assets/montserrat-I.ttf', 'assets/logo-mark.png', 'assets/logo.png', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'widemp-v37';
+const SHELL = ['./', 'index.html', 'style.css', 'theme.css', 'keu-studio.css', 'motion.js', 'xlsx-read.js', 'xlsx-write.js', 'core.js', 'sync.js', 'pdf-assets.js', 'pdf.js', 'laporan-pdf.js', 'studio-core.js', 'studio-pdf.js', 'rab-formula.js', 'studio.js', 'costfee.js', 'app.js', 'assets/montserrat-R.ttf', 'assets/montserrat-M.ttf', 'assets/montserrat-B.ttf', 'assets/montserrat-I.ttf', 'assets/logo-mark.png', 'assets/logo.png', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

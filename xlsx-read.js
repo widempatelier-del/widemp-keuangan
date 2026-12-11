@@ -39,12 +39,12 @@
     const relMap = {}; kids(rels, 'Relationship').forEach((r) => { relMap[r.getAttribute('Id')] = r.getAttribute('Target'); });
     const ssTxt = await z.text('xl/sharedStrings.xml'), ss = [];
     if (ssTxt) kids(xml(ssTxt), 'si').forEach((si) => ss.push(kids(si, 't').map((t) => t.textContent).join('')));
-    const sheets = {}, order = [];
+    const sheets = {}, order = [], formulas = {};
     for (const s of kids(wb, 'sheet')) {
       const name = s.getAttribute('name'), rid = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id');
       let target = relMap[rid] || ''; target = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
       const tx = await z.text(target); if (!tx) continue;
-      const cells = {};
+      const cells = {}, forms = {}, shared = {};
       kids(xml(tx), 'c').forEach((c) => {
         const r = c.getAttribute('r'), t = c.getAttribute('t'), v = kids(c, 'v')[0];
         let val = null;
@@ -54,10 +54,21 @@
         else if (t === 'b') val = v ? v.textContent === '1' : null;
         else if (v) val = Number(v.textContent);
         if (val !== null && val !== '') cells[r] = val;
+        const fe = kids(c, 'f')[0];
+        if (fe) { const si = fe.getAttribute('si'), txt = fe.textContent;
+          if (txt) { forms[r] = txt; if (si != null) shared[si] = { r, txt }; }
+          else if (si != null && shared[si]) forms[r] = shiftF(shared[si].txt, shared[si].r, r); }
       });
-      sheets[name] = cells; order.push(name);
+      sheets[name] = cells; formulas[name] = forms; order.push(name);
     }
-    return { sheets, order };
+    return { sheets, order, formulas };
+  }
+  // geser rumus bersama (shared formula) dari sel induk ke sel lain: referensi relatif ikut bergeser
+  function shiftF(txt, from, to) {
+    const ci = (s) => s.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0), cs = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+    const a = /^([A-Z]+)(\d+)$/.exec(from), b = /^([A-Z]+)(\d+)$/.exec(to); if (!a || !b) return txt;
+    const dc = ci(b[1]) - ci(a[1]), dr = +b[2] - +a[2];
+    return txt.replace(/("[^"]*")|(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\w(])/g, (m, str, d1, col, d2, row) => str ? str : (d1 ? '$' + col : cs(ci(col) + dc)) + (d2 ? '$' + row : String(+row + dr)));
   }
   window.XLSXRead = read;
 })();

@@ -20,6 +20,8 @@
     if (!/^[\d.+\-*/()\s]+$/.test(e)) return NaN;
     try { const v = Function('"use strict";return (' + e + ')')(); return Number.isFinite(v) ? Math.round(v * 10000) / 10000 : NaN; } catch (err) { return NaN; }
   }
+  const RF = () => window.RabF;
+  const saveRab = (r) => W.save('rab', RF() ? RF().evalRab(r) : r);
   const isExpr = (s) => /[+\-*/x×:()]/i.test(String(s || '').replace(/^-/, ''));
 
   /* ---------------- data ---------------- */
@@ -250,7 +252,7 @@
     });
     for (let i = 0; i < P.terms.length; i++) await W.save('term', { projectId: p.id, no: i + 1, label: P.terms[i].label, percent: P.terms[i].percent, billed: false, dueDate: '', note: P.terms[i].note || '' });
     await W.save('quote', Object.assign({}, q, { status: 'disetujui', projectId: p.id, clientId, approvedAt: C.isoDate() }));
-    if (q.rabId && W.byId(q.rabId)) await W.save('rab', Object.assign({}, W.byId(q.rabId), { projectId: p.id }));
+    if (q.rabId && W.byId(q.rabId)) await saveRab(Object.assign({}, W.byId(q.rabId), { projectId: p.id }));
     W.toast('Proyek dibuat di Keuangan');
     W.ui.qid = null; W.ui.tab = 'proj'; W.ui.pid = p.id; history.pushState({ pid: p.id }, ''); W.render(); window.scrollTo(0, 0);
   }
@@ -342,7 +344,7 @@
       <datalist id="roomList">${[...new Set((r.items || []).map((x) => (x.room || '').trim()).filter(Boolean).concat(ROOMS))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       <label>Uraian / item</label><input name="desc" required value="${esc(it.desc || '')}">
       <label>Spesifikasi (opsional)</label><input name="spec" value="${esc(it.spec || '')}" placeholder="mis. merk / tipe / ukuran">
-      <label>Volume — boleh rumus, mis. 4*3,5*0,3</label><input name="qty" inputmode="text" value="${esc(it.qtyExpr || (it.qty !== '' && it.qty != null ? nf(it.qty) : ''))}" autocomplete="off"><div class="s" id="qtyOut"></div>
+      <label>Volume — boleh rumus, mis. 4*3,5*0,3 atau =B3*2 (nomor baris)</label><input name="qty" inputmode="text" value="${esc(it.qtyF && RF() ? '=' + RF().toAddress(it.qtyF, new Map((r.items || []).map((x, i) => [x.id, i]))) : it.qtyExpr || (it.qty !== '' && it.qty != null ? nf(it.qty) : ''))}" autocomplete="off"><div class="s" id="qtyOut"></div>
       <label>Harga satuan (Rp)</label><input name="price" class="money" inputmode="numeric" value="${money(it.price)}">
       <div class="s muted" id="priceNote"></div>
       <div id="compBox"></div>
@@ -364,8 +366,11 @@
         <div class="tot"><span>Harga analisa</span><span></span><span>${rp(k.total)}</span></div></div>`;
       note.textContent = C.parseNum(f.price.value) !== k.total ? 'Harga diubah manual (berbeda dari analisa).' : k.empties ? `${k.empties} komponen belum ada harganya. Isi di tab Data → Harga.` : '';
     } else { box.innerHTML = ''; note.textContent = ''; }
-    const q = evalQty(f.qty.value);
-    $('#qtyOut', f).textContent = Number.isNaN(q) ? 'Rumus tidak valid' : isExpr(f.qty.value) ? '= ' + nf(q) + ' ' + f.unit.value : '';
+    let q = evalQty(f.qty.value);
+    if (RF() && RF().isFormula(f.qty.value)) { const r0 = W.byId(f.dataset.id), it0 = (r0.items || [])[Number(f.dataset.i)] || {}; const rr = deep(r0); const tmp = { id: it0.id || '__new', qtyF: RF().toInternal(f.qty.value.trim().slice(1), rr.items.map((x) => x.id)), price: 0 };
+      const i0 = Number(f.dataset.i); if (i0 >= 0) rr.items[i0] = Object.assign({}, rr.items[i0], tmp); else rr.items.push(tmp); RF().evalRab(rr); const t2 = rr.items.find((x) => x.id === tmp.id); q = t2.qtyErr ? NaN : t2.qty;
+      $('#qtyOut', f).textContent = t2.qtyErr ? 'Rumus: ' + t2.qtyErr : '= ' + nf(q) + ' ' + f.unit.value; }
+    else $('#qtyOut', f).textContent = Number.isNaN(q) ? 'Rumus tidak valid' : isExpr(f.qty.value) ? '= ' + nf(q) + ' ' + f.unit.value : '';
     $('#rTotal', f).textContent = 'Jumlah ' + rp(Math.round((Number.isNaN(q) ? 0 : q) * C.parseNum(f.price.value)));
   }
 
@@ -596,50 +601,59 @@
       case 's-rview': go({ rView: el.dataset.k }); return true;
       case 's-rap-bulk': { const v = prompt('Isi RAP semua item = harga satuan RAB dikurangi berapa persen?\nContoh: 10 → RAP = 90% harga RAB. Isian RAP yang sudah ada ikut diganti.', '10'); if (v == null) return true;
         const pc = C.parseDec(v); if (Number.isNaN(pc) || pc < 0 || pc >= 100) { W.toast('Persen tidak valid'); return true; }
-        const r = deep(curR()); (r.items || []).forEach((it) => { it.rapPrice = Math.round((Number(it.price) || 0) * (1 - pc / 100)); }); await W.save('rab', r); W.render(); W.toast('RAP diisi ' + nf(100 - pc) + '% dari harga RAB'); return true; }
-      case 's-rap-clear': { if (!confirm('Kosongkan semua harga RAP? RAP kembali sama dengan harga RAB.')) return true; const r = deep(curR()); (r.items || []).forEach((it) => { delete it.rapPrice; }); await W.save('rab', r); W.render(); return true; }
+        const r = deep(curR()); (r.items || []).forEach((it) => { it.rapPrice = Math.round((Number(it.price) || 0) * (1 - pc / 100)); }); await saveRab(r); W.render(); W.toast('RAP diisi ' + nf(100 - pc) + '% dari harga RAB'); return true; }
+      case 's-rap-clear': { if (!confirm('Kosongkan semua harga RAP? RAP kembali sama dengan harga RAB.')) return true; const r = deep(curR()); (r.items || []).forEach((it) => { delete it.rapPrice; }); await saveRab(r); W.render(); return true; }
       case 's-rg-menu': e.stopPropagation(); rgMenu(id, el); return true;
       case 's-rg-up': case 's-rg-down': case 's-rg-dup': case 's-rg-ins': case 's-rg-del': case 's-rg-form': rgOp(a, id); return true;
       case 's-rg-add': { const tb = $('.rg tbody'); for (let k = 0; k < 10; k++) tb.insertAdjacentHTML('beforeend', rgRow({}, tb.children.length + 1, false)); return true; }
       case 's-rg-copy': { const t = rgTsv(curR()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => W.toast('Tabel disalin — tempel (Ctrl+V) di Excel / Google Sheets'), () => W.toast('Gagal menyalin')); return true; }
       case 's-rg-xlsx': rgXlsx(curR()); return true;
-      case 's-rg-sort': { clearTimeout(rgTimer); await rgCommit(); const r = deep(curR()), od = (d) => { const i = S.DIVISIONS.indexOf(d); return i < 0 ? 99 : i; }; r.items = r.items.map((x, i) => [x, i]).sort((a2, b2) => od(a2[0].division) - od(b2[0].division) || String(a2[0].room || '').localeCompare(String(b2[0].room || '')) || a2[1] - b2[1]).map((x) => x[0]); await W.save('rab', r); W.render(); W.toast('Diurutkan per divisi & ruangan'); return true; }
+      case 's-rg-sort': { clearTimeout(rgTimer); await rgCommit(); const r = deep(curR()), od = (d) => { const i = S.DIVISIONS.indexOf(d); return i < 0 ? 99 : i; }; r.items = r.items.map((x, i) => [x, i]).sort((a2, b2) => od(a2[0].division) - od(b2[0].division) || String(a2[0].room || '').localeCompare(String(b2[0].room || '')) || a2[1] - b2[1]).map((x) => x[0]); await saveRab(r); W.render(); W.toast('Diurutkan per divisi & ruangan'); return true; }
+      case 's-rg-fxhelp': W.openSheet(`<div class="sbody">${W.head('Rumus di RAB spreadsheet')}<div class="card" style="font-size:13px;line-height:1.6">
+        <p>Ketik di kolom <b>B Volume</b> atau <b>D Harga satuan</b>, diawali <code>=</code>. Alamat sel = huruf kolom + nomor baris (kolom No).</p>
+        <p><b>Kolom yang bisa dirujuk:</b> B Volume · D Harga satuan · E Jumlah (B×D).</p>
+        <p><b>Operator:</b> <code>+ − * / ^ %</code> dan kurung. Desimal pakai koma (<code>2,5</code>), pemisah argumen pakai titik koma (<code>;</code>).</p>
+        <p><b>Contoh:</b><br><code>=4*3,5*0,12</code> volume dari ukuran<br><code>=B3</code> sama dengan volume baris 3<br><code>=B3*2+B4</code><br><code>=SUM(B2:B6)</code> jumlah volume baris 2–6<br><code>=SUM(E2:E9)*5%</code> harga = 5% total baris 2–9 (mis. biaya umum)<br><code>=ROUNDUP(B5/0,6;0)</code> dibulatkan ke atas<br><code>=ROUND(D4*1,1;-3)</code> harga naik 10% dibulatkan ribuan<br><code>=IF(B2>50;B2*0,9;B2)</code></p>
+        <p><b>Fungsi:</b> SUM/JUMLAH, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND/PEMBULATAN, ROUNDUP, ROUNDDOWN, CEILING, FLOOR, MROUND, INT, ABS, SQRT, POWER, MOD, IF/JIKA, AND, OR, PI.</p>
+        <p>Rujukan ikut menyesuaikan saat baris dipindah/disisipkan (seperti Excel). Klik sel untuk melihat rumusnya. Saat diunduh ke Excel rumus ikut terbawa, dan rumus dari Excel ikut terbaca saat impor.</p>
+        <p><b>Kode kesalahan:</b> #REF! baris yang dirujuk sudah dihapus · #CIRC! rumus merujuk dirinya sendiri · #DIV/0! dibagi nol · #NAME? fungsi tidak dikenal · #VALUE! rumus tidak lengkap.</p></div>
+        <div class="actions"><button class="btn sm" data-act="close">Tutup</button></div></div>`); return true;
       case 's-ritem': if (lockedR()) return true; rItemForm(curR(), Number(el.dataset.i)); return true;
-      case 's-ritem-del': { const f = el.closest('form'), r = deep(curR()); r.items.splice(Number(f.dataset.i), 1); await W.save('rab', r); W.closeSheet(); W.render(); return true; }
+      case 's-ritem-del': { const f = el.closest('form'), r = deep(curR()); r.items.splice(Number(f.dataset.i), 1); await saveRab(r); W.closeSheet(); W.render(); return true; }
       case 's-room-ren': {
         if (lockedR()) return true;
         const old = el.dataset.k, nu = prompt('Ganti nama ruangan "' + old + '" menjadi:', old);
         if (nu == null || !nu.trim() || nu.trim() === old) return true;
         const r = deep(curR()); r.items.forEach((it) => { if ((it.room || '').trim().toLowerCase() === old.toLowerCase()) it.room = nu.trim(); });
-        await W.save('rab', r); W.render(); W.toast('Nama ruangan diganti'); return true;
+        await saveRab(r); W.render(); W.toast('Nama ruangan diganti'); return true;
       }
       case 's-r-refresh': {
         if (lockedR()) return true;
         const r = deep(curR()), pm = prices(); let n = 0;
         r.items.forEach((it) => { const a = it.ahspId && W.byId(it.ahspId); if (a && !a.deleted && !it.manualPrice) { const s = S.snapshot(a, pm); if (s.price !== Number(it.price)) n++; Object.assign(it, s); } });
-        await W.save('rab', r); W.render(); W.toast(n + ' harga item diperbarui'); return true;
+        await saveRab(r); W.render(); W.toast(n + ' harga item diperbarui'); return true;
       }
       case 's-r-dup': {
         const r = deep(curR()); ['id', 'updatedAt', 'driveSaved'].forEach((k) => delete r[k]);
         const m = String(r.version || 'V1.0').match(/^V?(\d+)(?:\.(\d+))?$/i);
         r.version = m ? `V${Number(m[1]) + 1}.0` : (r.version || '') + ' (salinan)'; r.date = C.isoDate();
         r.items.forEach((it) => { it.baseId = it.baseId || it.id; it.id = C.uid(); }); delete r.final; delete r.finalAt; delete r.cco;
-        const rec = await W.save('rab', r); openR(rec.id); W.toast('RAB ' + rec.version + ' dibuat'); return true;
+        const rec = await saveRab(r); openR(rec.id); W.toast('RAB ' + rec.version + ' dibuat'); return true;
       }
       case 's-r-final': {
         const r = deep(curR());
         if (!r.projectId) { W.toast('Kaitkan RAB ke proyek dulu lewat Ubah info'); return true; }
         if (!confirm('Tetapkan ' + (r.version || 'RAB ini') + ' sebagai RAB final yang disepakati? Item akan dikunci; perubahan berikutnya lewat versi tambah/kurang.')) return true;
-        for (const o of W.of('rab').filter((x) => x.projectId === r.projectId && x.id !== r.id && x.final)) await W.save('rab', Object.assign(deep(o), { final: false }));
+        for (const o of W.of('rab').filter((x) => x.projectId === r.projectId && x.id !== r.id && x.final)) await saveRab(Object.assign(deep(o), { final: false }));
         r.final = true; r.finalAt = C.isoDate(); delete r.cco;
-        await W.save('rab', r); W.render(); W.toast('RAB final ditetapkan'); return true;
+        await saveRab(r); W.render(); W.toast('RAB final ditetapkan'); return true;
       }
       case 's-r-cco': {
         const src = curR(), r = deep(src); ['id', 'updatedAt', 'driveSaved', 'final', 'finalAt'].forEach((k) => delete r[k]);
         const vs = W.of('rab').filter((x) => x.projectId === src.projectId).map((x) => { const m = String(x.version || '').match(/^V?(\d+)/i); return m ? Number(m[1]) : 1; });
         r.version = 'V' + (Math.max(1, ...vs) + 1) + '.0'; r.date = C.isoDate(); r.cco = true; r.baseRabId = src.final ? src.id : (src.baseRabId || src.id);
         r.items.forEach((it) => { it.baseId = it.baseId || it.id; it.id = C.uid(); });
-        const rec = await W.save('rab', r); openR(rec.id); W.toast('Versi tambah/kurang ' + rec.version + ' dibuat — ubah volume atau tambah item di sini'); return true;
+        const rec = await saveRab(r); openR(rec.id); W.toast('Versi tambah/kurang ' + rec.version + ' dibuat — ubah volume atau tambah item di sini'); return true;
       }
       case 's-r-del': if (W.of('quote').some((q) => q.rabId === W.ui.rid) && !confirm('RAB ini dipakai penawaran. Tetap hapus?')) return true; if (confirm('Hapus RAB ini?')) { await W.del(W.ui.rid); W.ui.rid = null; history.back(); W.toast('Dihapus'); } return true;
       case 's-r-quote': newQuoteSheet(curR()); return true;
@@ -731,21 +745,23 @@
         const old = id ? W.byId(id) : null;
         const r = Object.assign({}, old || { items: [], taxPct: 0, ohPct: C.parseDec(d.ohPct), profitPct: C.parseDec(d.profitPct) }, { id, projectName: d.projectName.trim(), client: d.client.trim(), location: d.location.trim(), date: d.date, version: d.version.trim() || 'V1.0', projectId: d.projectId || '' });
         r.clientId = await ensureClient(r.client);
-        const rec = await W.save('rab', r);
+        const rec = await saveRab(r);
         if (!old) { W.closeSheet(); openR(rec.id); rItemForm(rec, -1); return true; }
         return 'done';
       }
-      case 's-rcost': await W.save('rab', Object.assign({}, curR(), { ohPct: C.parseDec(d.ohPct), profitPct: C.parseDec(d.profitPct), taxPct: C.parseDec(d.taxPct), notes: d.notes.trim() })); return 'done';
+      case 's-rcost': await saveRab(Object.assign({}, curR(), { ohPct: C.parseDec(d.ohPct), profitPct: C.parseDec(d.profitPct), taxPct: C.parseDec(d.taxPct), notes: d.notes.trim() })); return 'done';
       case 's-ritem': {
-        const r = deep(curR()), idx = Number(f.dataset.i), qty = evalQty(d.qty);
+        const r = deep(curR()), idx = Number(f.dataset.i), qF = RF() && RF().isFormula(d.qty), qty = qF ? 0 : evalQty(d.qty);
         if (Number.isNaN(qty)) { W.toast('Volume tidak valid'); return true; }
         const old = idx >= 0 ? r.items[idx] : { id: C.uid() };
-        const it = Object.assign({}, old, { division: d.division, desc: d.desc.trim(), spec: d.spec.trim(), unit: d.unit.trim(), qty, qtyExpr: isExpr(d.qty) ? d.qty.trim() : '', price: C.parseNum(d.price), remark: d.remark.trim(), ahspId: d.ahspId || '', room: (d.room || '').trim() });
+        const it = Object.assign({}, old, { division: d.division, desc: d.desc.trim(), spec: d.spec.trim(), unit: d.unit.trim(), qty, qtyExpr: !qF && isExpr(d.qty) ? d.qty.trim() : '', price: C.parseNum(d.price), remark: d.remark.trim(), ahspId: d.ahspId || '', room: (d.room || '').trim() });
+        if (qF) it.qtyF = RF().toInternal(d.qty.trim().slice(1), r.items.map((x) => x.id)); else delete it.qtyF;
+        if (it.priceF && C.parseNum(d.price) !== Number(old.price)) delete it.priceF;
         const a = it.ahspId && W.byId(it.ahspId);
         if (a) { const s = S.snapshot(a, prices()); it.comps = s.comps; it.manualPrice = it.price !== s.price; } else { it.comps = []; it.manualPrice = false; }
         if (idx >= 0) r.items[idx] = it; else r.items.push(it);
         W.ui.lastDiv = it.division; W.ui.lastRoom = it.room;
-        await W.save('rab', r);
+        await saveRab(r);
         if (idx < 0 && f.dataset.again !== '0') { W.render(); rItemForm(W.byId(r.id), -1); W.toast('Item ditambahkan · isi item berikutnya atau tutup'); return true; }
         return 'done';
       }
@@ -797,24 +813,29 @@
   /* ---------- RAB: mode spreadsheet (edit langsung seperti Excel) ---------- */
   const RGC = [['desc', 'Uraian pekerjaan', 260], ['qty', 'Volume', 90], ['unit', 'Sat', 60], ['price', 'Harga satuan', 120], ['tot', 'Jumlah', 130], ['spec', 'Spesifikasi', 160], ['division', 'Divisi', 130], ['room', 'Ruangan / sub bab', 130], ['remark', 'Keterangan', 150]];
   const RGK = RGC.map((x) => x[0]).filter((k) => k !== 'tot');
+  const fxOf = (it, k, ix) => { const fk = k + 'F'; if (!it[fk] || !RF() || !ix) return null; const err = it[k + 'Err'], shown = err || (k === 'qty' ? nf(it.qty) : money(it.price)); return { f: '=' + RF().toAddress(it[fk], ix), shown, err }; };
   const rgVal = (it, k) => k === 'qty' ? (it.qtyExpr || (it.qty !== '' && it.qty != null && Number(it.qty) !== 0 ? nf(it.qty) : '')) : k === 'price' ? (it.price ? money(it.price) : '') : (it[k] || '');
-  function rgRow(it, n, lock) {
+  function rgRow(it, n, lock, ix) {
     const tot = (Number(it.qty) || 0) * (Number(it.price) || 0);
-    return `<tr data-id="${esc(it.id || '')}"><td class="rg-n">${n}</td>${RGC.map(([k]) => k === 'tot' ? `<td class="rg-tot">${tot ? rp(Math.round(tot)) : ''}</td>` : `<td class="rg-${k}"><input data-c="${k}" value="${esc(rgVal(it, k))}"${k === 'division' ? ' list="rgDiv"' : k === 'room' ? ' list="rgRoom"' : k === 'desc' ? ' list="rgAh"' : ''}${k === 'qty' || k === 'price' ? ' inputmode="decimal"' : ''}${lock ? ' readonly' : ''} autocomplete="off"></td>`).join('')}<td class="rg-x">${lock || !it.id ? '' : `<button type="button" class="rg-m" data-act="s-rg-menu" data-id="${esc(it.id)}" title="Menu baris">⋯</button>`}</td></tr>`;
+    const cellIn = (k) => { const fx = (k === 'qty' || k === 'price') ? fxOf(it, k, ix) : null;
+      return fx ? `<input data-c="${k}" class="fx${fx.err ? ' bad' : ''}" data-f="${esc(fx.f)}" data-shown="${esc(fx.shown)}" title="${esc(fx.f + (fx.err ? ' → ' + fx.err : ''))}" value="${esc(fx.shown)}"` : `<input data-c="${k}" value="${esc(rgVal(it, k))}"`; };
+    return `<tr data-id="${esc(it.id || '')}"><td class="rg-n">${n}</td>${RGC.map(([k]) => k === 'tot' ? `<td class="rg-tot">${tot ? rp(Math.round(tot)) : ''}</td>` : `<td class="rg-${k}">${cellIn(k)}${k === 'division' ? ' list="rgDiv"' : k === 'room' ? ' list="rgRoom"' : k === 'desc' ? ' list="rgAh"' : ''}${k === 'qty' || k === 'price' ? ' inputmode="text" spellcheck="false"' : ''}${lock ? ' readonly' : ''} autocomplete="off"></td>`).join('')}<td class="rg-x">${lock || !it.id ? '' : `<button type="button" class="rg-m" data-act="s-rg-menu" data-id="${esc(it.id)}" title="Menu baris">⋯</button>`}</td></tr>`;
   }
   function vRabGrid(r) {
-    const lock = !!r.final, T = S.rabTotals(r);
+    const lock = !!r.final, T = S.rabTotals(r), rgIx = new Map((r.items || []).map((x, i) => [x.id, i]));
     return `<div class="rg-bar"><span class="rg-st" id="rgSt">${lock ? 'RAB final — hanya baca' : 'Tersimpan otomatis'}</span><span style="flex:1"></span>
       ${lock ? '' : '<button class="btn sm" data-act="s-rg-sort">Urutkan per divisi</button>'}
       <button class="btn sm" data-act="s-rg-copy">Salin ke Excel</button>
       <button class="btn sm" data-act="s-rg-xlsx">Unduh Excel</button>
       ${lock ? '' : '<label class="btn sm" style="margin:0">Impor Excel<input type="file" id="rgImp" accept=".xlsx" hidden></label>'}</div>
-      <div class="rg-tip">Ketik langsung di sel · <b>Enter</b> pindah ke bawah · <b>Tab</b> ke kanan · volume boleh rumus (4*3,5) · <b>tempel (Ctrl+V)</b> banyak baris dari Excel / Google Sheets sekaligus.</div>
+      <div class="rg-tip">Ketik langsung di sel · <b>Enter</b> pindah ke bawah · <b>Tab</b> ke kanan · <b>tempel (Ctrl+V)</b> banyak baris dari Excel / Google Sheets sekaligus.<br>
+        <b>Rumus Excel</b> di kolom <b>B Volume</b> &amp; <b>D Harga</b>: awali dengan <code>=</code>, mis. <code>=B3*2</code>, <code>=4*3,5</code>, <code>=SUM(E2:E8)*10%</code>, <code>=ROUND(D4*1,1;-2)</code>. Baris = nomor di kolom No · B Volume · D Harga · E Jumlah · pemisah argumen <code>;</code> · desimal <code>,</code>. <button type="button" class="btn sm" data-act="s-rg-fxhelp">Daftar rumus</button></div>
+      <div class="rg-fx" id="rgFx" hidden><b>ƒx</b><span id="rgFxT"></span></div>
       <datalist id="rgAh">${W.of('ahsp').map((a) => `<option value="${esc(a.name)}">${esc((a.unit || '') + (a.code ? ' · ' + a.code : ''))}</option>`).join('')}</datalist>
       <datalist id="rgDiv">${S.DIVISIONS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
       <datalist id="rgRoom">${[...new Set((r.items || []).map((x) => (x.room || '').trim()).filter(Boolean).concat(ROOMS))].map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-      <div class="rg-wrap"><table class="rg" data-rid="${r.id}"><thead><tr><th>No</th>${RGC.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead>
-      <tbody>${(r.items || []).map((it, i) => rgRow(it, i + 1, lock)).join('')}${lock ? '' : rgRow({}, (r.items || []).length + 1, false)}</tbody>
+      <div class="rg-wrap"><table class="rg" data-rid="${r.id}"><thead><tr><th>No</th>${RGC.map(([, l], i) => `<th><span class="rg-L">${'ABCDEFGHI'[i]}</span> ${l}</th>`).join('')}<th></th></tr></thead>
+      <tbody>${(r.items || []).map((it, i, a) => rgRow(it, i + 1, lock, rgIx)).join('')}${lock ? '' : rgRow({}, (r.items || []).length + 1, false)}</tbody>
       <tfoot><tr><td colspan="5">Subtotal</td><td id="rgSub">${rp(T.subtotal)}</td><td colspan="5"></td></tr>
         <tr><td colspan="5">Overhead ${nf(r.ohPct || 0)}% + profit ${nf(r.profitPct || 0)}%</td><td id="rgOp">${rp(T.overhead + T.profit)}</td><td colspan="5"></td></tr>
         <tr><td colspan="5">Pajak ${nf(r.taxPct || 0)}%</td><td id="rgTax">${rp(T.tax)}</td><td colspan="5"></td></tr>
@@ -858,7 +879,7 @@
     const r = deep(curR()); if (!r || !r.items || !r.items[i]) return;
     const t = String(raw || '').trim();
     if (!t) delete r.items[i].rapPrice; else { const v = C.parseNum(t); if (Number.isNaN(v) || v < 0) { W.toast('Harga RAP tidak valid'); return; } r.items[i].rapPrice = v; }
-    await W.save('rab', r);
+    await saveRab(r);
   }
   document.addEventListener('change', (e) => {
     const i = e.target; if (!i.classList || !i.classList.contains('rapin')) return;
@@ -870,35 +891,55 @@
   document.addEventListener('keydown', (e) => { const i = e.target; if (e.key !== 'Enter' || !i.classList || !i.classList.contains('rapin')) return; e.preventDefault();
     const all = [...document.querySelectorAll('.rapin')], n = all[all.indexOf(i) + 1]; if (n) n.focus(); else i.blur(); });
   let rgTimer = null;
-  function rgRead(tr) { const o = {}; tr.querySelectorAll('input[data-c]').forEach((i) => { o[i.dataset.c] = i.value; }); return o; }
+  function rgRead(tr) { const o = {}; tr.querySelectorAll('input[data-c]').forEach((i) => { o[i.dataset.c] = i.dataset.f && i !== document.activeElement && i.value === i.dataset.shown ? i.dataset.f : i.value; }); return o; }
   const rgEmpty = (o) => !Object.values(o).some((v) => String(v).trim());
   function rgLive(tr) {
-    const o = rgRead(tr), q = evalQty(o.qty), p = C.parseNum(o.price), td = tr.querySelector('.rg-tot');
+    const o = rgRead(tr), td = tr.querySelector('.rg-tot');
+    if (RF() && (RF().isFormula(o.qty) || RF().isFormula(o.price))) return; // dihitung saat disimpan
+    const q = evalQty(o.qty), p = C.parseNum(o.price);
     tr.querySelector('[data-c=qty]').classList.toggle('bad', Number.isNaN(q));
     td.textContent = !Number.isNaN(q) && q && p ? rp(Math.round(q * p)) : '';
   }
   async function rgCommit() {
     const tb = $('.rg tbody'); if (!tb) return; const r0 = curR(); if (!r0 || r0.final) return;
     const r = deep(r0), byIdIt = new Map((r.items || []).map((x) => [x.id, x])), items = [];
-    let bad = 0;
+    let bad = 0; const domIds = [], fx = [];
     tb.querySelectorAll('tr').forEach((tr) => {
-      const o = rgRead(tr), id = tr.dataset.id; if (!id && rgEmpty(o)) return;
-      const qty = evalQty(o.qty); if (Number.isNaN(qty)) bad++;
+      const o = rgRead(tr), id = tr.dataset.id; if (!id && rgEmpty(o)) { domIds.push(null); return; }
+      const qF = RF() && RF().isFormula(o.qty), pF = RF() && RF().isFormula(o.price);
+      const qty = qF ? 0 : evalQty(o.qty); if (Number.isNaN(qty)) bad++;
       const old = (id && byIdIt.get(id)) || { id: C.uid(), comps: [], ahspId: '' };
-      const price = C.parseNum(o.price);
+      const price = pF ? Number(old.price) || 0 : C.parseNum(o.price);
       const it = Object.assign({}, old, { division: (o.division || '').trim() || old.division || 'Lain-lain', room: (o.room || '').trim(), desc: (o.desc || '').trim(), spec: (o.spec || '').trim(), unit: (o.unit || '').trim(), qty: Number.isNaN(qty) ? (old.qty || 0) : qty, qtyExpr: isExpr(o.qty) ? o.qty.trim() : '', price, remark: (o.remark || '').trim() });
       if (old.ahspId && price !== old.price) it.manualPrice = true;
       if (tr.dataset.ahsp) { const a = W.byId(tr.dataset.ahsp); if (a) { const sn = S.snapshot(a, prices()); it.ahspId = a.id; it.comps = sn.comps; it.manualPrice = price !== sn.price; } delete tr.dataset.ahsp; }
+      if (qF) fx.push([it, 'qty', o.qty]); else delete it.qtyF;
+      if (pF) fx.push([it, 'price', o.price]); else delete it.priceF;
+      domIds.push(it.id);
       if (!id) { tr.dataset.id = it.id; const x = tr.querySelector('.rg-x'); if (x) x.innerHTML = `<button type="button" class="rg-m" data-act="s-rg-menu" data-id="${it.id}" title="Menu baris">⋯</button>`; }
       items.push(it);
     });
+    fx.forEach(([it, k, raw]) => { it[k + 'F'] = RF().toInternal(raw.trim().slice(1), domIds); if (k === 'qty') it.qtyExpr = ''; });
     r.items = items;
     const last = tb.lastElementChild; if (last && !rgEmpty(rgRead(last))) { last.insertAdjacentHTML('afterend', rgRow({}, tb.children.length + 1, false)); }
-    await W.save('rab', r);
+    const rec = await saveRab(r);
+    rgRefresh(rec || r, tb);
+    bad += (rec || r).items.filter((x) => x.qtyErr || x.priceErr).length;
     const T = S.rabTotals(r);
     const sv = document.querySelectorAll('#view .grid.g4 .stat .v'); if (sv.length >= 4) { sv[0].textContent = rp(T.subtotal); sv[1].textContent = rp(T.overhead + T.profit); sv[2].textContent = rp(T.tax); sv[3].textContent = rp(T.grand); }
     $('#rgSub').textContent = rp(T.subtotal); $('#rgOp').textContent = rp(T.overhead + T.profit); $('#rgTax').textContent = rp(T.tax); $('#rgGrand').textContent = rp(T.grand);
-    const st = $('#rgSt'); if (st) st.textContent = bad ? `Tersimpan · ${bad} volume tidak valid (merah)` : 'Tersimpan ✓ ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const st = $('#rgSt'); if (st) st.textContent = bad ? `Tersimpan · ${bad} sel tidak valid (merah)` : 'Tersimpan ✓ ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  }
+  // setelah simpan: tampilkan hasil rumus, perbarui kolom Jumlah semua baris
+  function rgRefresh(r, tb) {
+    const ix = new Map(r.items.map((x, i) => [x.id, i])), byId2 = new Map(r.items.map((x) => [x.id, x]));
+    tb.querySelectorAll('tr').forEach((tr) => {
+      const it = byId2.get(tr.dataset.id); if (!it) return;
+      ['qty', 'price'].forEach((k) => { const inp = tr.querySelector(`[data-c=${k}]`), fx = fxOf(it, k, ix); if (!inp) return;
+        if (fx) { inp.dataset.f = fx.f; inp.dataset.shown = fx.shown; inp.title = fx.f + (fx.err ? ' → ' + fx.err : ''); inp.classList.add('fx'); inp.classList.toggle('bad', !!fx.err); if (inp !== document.activeElement) inp.value = fx.shown; }
+        else if (inp.dataset.f) { delete inp.dataset.f; delete inp.dataset.shown; inp.removeAttribute('title'); inp.classList.remove('fx', 'bad'); } });
+      const t = (Number(it.qty) || 0) * (Number(it.price) || 0), td = tr.querySelector('.rg-tot'); if (td) td.textContent = t ? rp(Math.round(t)) : '';
+    });
   }
   function rgQueue() { const st = $('#rgSt'); if (st) st.textContent = 'Menyimpan…'; clearTimeout(rgTimer); rgTimer = setTimeout(rgCommit, 650); }
   function rgFocus(tr, c) { if (!tr) return; const i = tr.querySelector(`[data-c=${c}]`); if (i) { i.focus(); i.select(); } }
@@ -931,8 +972,10 @@
     const items = r.items || [], N = items.length, H = 5;
     const rows = [[{ v: 'RENCANA ANGGARAN BIAYA (RAB)', s: 'b' }], [{ v: (r.projectName || '') + (r.client ? ' — ' + r.client : ''), s: 'b' }], [r.location || '', '', '', '', '', '', '', '', '', '', 'Versi: ' + (r.version || 'V1.0')], [],
       ['No', 'Divisi', 'Ruangan / sub bab', 'Uraian pekerjaan', 'Spesifikasi', 'Volume', 'Satuan', 'Harga satuan', 'Jumlah', 'Keterangan', 'ID (jangan diubah)'].map((v) => ({ v, s: 'h' }))];
+    const ix = new Map(items.map((x, i) => [x.id, i])), cmap = { B: 'F', D: 'H', E: 'I' }, rowOf = (n) => H + 1 + n;
+    const xf = (it, k, sty) => { const f = it[k + 'F'] && RF() ? RF().toExcel(it[k + 'F'], ix, cmap, rowOf) : null; const v = Number(it[k]) || 0; return f ? { f, v, s: sty } : { v, s: sty }; };
     items.forEach((it, i) => { const rr = H + 1 + i;
-      rows.push([i + 1, { v: it.division || '', s: 'i' }, { v: it.room || '', s: 'i' }, { v: it.desc || '', s: 'i' }, { v: it.spec || '', s: 'i' }, { v: Number(it.qty) || 0, s: 'iq' }, { v: it.unit || '', s: 'i' }, { v: Number(it.price) || 0, s: 'in' }, { f: `F${rr}*H${rr}`, v: Math.round((Number(it.qty) || 0) * (Number(it.price) || 0)), s: 'n' }, { v: it.remark || '', s: 'i' }, it.id]); });
+      rows.push([i + 1, { v: it.division || '', s: 'i' }, { v: it.room || '', s: 'i' }, { v: it.desc || '', s: 'i' }, { v: it.spec || '', s: 'i' }, xf(it, 'qty', 'iq'), { v: it.unit || '', s: 'i' }, xf(it, 'price', 'in'), { f: `F${rr}*H${rr}`, v: Math.round((Number(it.qty) || 0) * (Number(it.price) || 0)), s: 'n' }, { v: it.remark || '', s: 'i' }, it.id]); });
     for (let k = 0; k < 30; k++) { const rr = H + 1 + N + k; rows.push([N + k + 1, { v: '', s: 'i' }, { v: '', s: 'i' }, { v: '', s: 'i' }, { v: '', s: 'i' }, { v: '', s: 'iq' }, { v: '', s: 'i' }, { v: '', s: 'in' }, { f: `IF(F${rr}*H${rr}=0,"",F${rr}*H${rr})`, s: 'n' }, { v: '', s: 'i' }, '']); }
     const last = H + N + 30, T = S.rabTotals(r), s = last + 2;
     rows.push([]);
@@ -952,9 +995,10 @@
       const book = await window.XLSXRead(file), S0 = book.sheets[book.order[0]], g = (c, n) => S0[c + n];
       let hr = 0; for (let n = 1; n < 60 && !hr; n++) for (const c of 'ABCDEFGHIJ') if (/uraian/i.test(String(g(c, n) || ''))) { hr = n; break; }
       if (!hr) throw new Error('baris judul kolom "Uraian" tidak ditemukan');
-      const cm = {}; 'ABCDEFGHIJKLMNOP'.split('').forEach((c) => { const h = String(g(c, hr) || '').toLowerCase(); const k = /^divisi/.test(h) ? 'division' : /ruang|sub bab/.test(h) ? 'room' : /uraian/.test(h) ? 'desc' : /spes/.test(h) ? 'spec' : /^vol/.test(h) ? 'qty' : /^sat/.test(h) ? 'unit' : /harga/.test(h) ? 'price' : /ket/.test(h) ? 'remark' : /^id/.test(h) ? 'id' : null; if (k && !cm[k]) cm[k] = c; });
+      const FM = (book.formulas || {})[book.order[0]] || {};
+      const cm = {}; 'ABCDEFGHIJKLMNOP'.split('').forEach((c) => { const h = String(g(c, hr) || '').toLowerCase(); if (/^jumlah$|^total/.test(h) && !/vol/.test(h)) cm.tot = cm.tot || c; const k = /^divisi/.test(h) ? 'division' : /ruang|sub bab/.test(h) ? 'room' : /uraian/.test(h) ? 'desc' : /spes/.test(h) ? 'spec' : /^vol/.test(h) ? 'qty' : /^sat/.test(h) ? 'unit' : /harga/.test(h) ? 'price' : /ket/.test(h) ? 'remark' : /^id/.test(h) ? 'id' : null; if (k && !cm[k]) cm[k] = c; });
       if (!cm.desc) throw new Error('kolom Uraian tidak ditemukan');
-      const r = deep(curR()), old = new Map((r.items || []).map((x) => [x.id, x])), items = [], used = new Set();
+      const r = deep(curR()), old = new Map((r.items || []).map((x) => [x.id, x])), items = [], used = new Set(), rowItem = {}, fq = [];
       const num = (v) => typeof v === 'number' ? v : evalQty(String(v || '').replace(/^Rp\s*/i, '').replace(/\.(?=\d{3})/g, ''));
       for (let n = hr + 1; n < hr + 2000; n++) {
         const desc = String(g(cm.desc, n) || '').trim(); const lab = String(g('D', n) || '');
@@ -962,13 +1006,18 @@
         if (!desc) continue;
         const id = cm.id ? String(g(cm.id, n) || '') : '', o = (id && old.get(id)) || { id: C.uid(), comps: [], ahspId: '' }; used.add(o.id);
         const price = num(g(cm.price, n)) || 0, qty = num(g(cm.qty, n)) || 0;
-        items.push(Object.assign({}, o, { division: String(g(cm.division, n) || o.division || 'Lain-lain').trim(), room: String(g(cm.room, n) || '').trim(), desc, spec: String(g(cm.spec, n) || '').trim(), unit: String(g(cm.unit, n) || '').trim(), qty, qtyExpr: '', price, remark: String(g(cm.remark, n) || '').trim(), manualPrice: o.ahspId ? price !== o.price : false }));
+        rowItem[n] = o.id; if (FM[cm.qty + n]) fq.push([o.id, 'qty', FM[cm.qty + n]]); if (FM[cm.price + n]) fq.push([o.id, 'price', FM[cm.price + n]]);
+        items.push(Object.assign({}, o, { qtyF: undefined, priceF: undefined, division: String(g(cm.division, n) || o.division || 'Lain-lain').trim(), room: String(g(cm.room, n) || '').trim(), desc, spec: String(g(cm.spec, n) || '').trim(), unit: String(g(cm.unit, n) || '').trim(), qty, qtyExpr: '', price, remark: String(g(cm.remark, n) || '').trim(), manualPrice: o.ahspId ? price !== o.price : false }));
       }
       for (let n = hr + 1; n < hr + 2100; n++) { const lab = String(g('D', n) || '').toLowerCase(), v = g('H', n); if (typeof v !== 'number') continue; if (/^overhead/.test(lab)) r.ohPct = v; if (/^profit/.test(lab)) r.profitPct = v; if (/^pajak/.test(lab)) r.taxPct = v; }
+      let nf2 = 0;
+      if (RF() && fq.length) { const inv = { [cm.qty]: 'B', [cm.price]: 'D' }; if (cm.tot) inv[cm.tot] = 'E'; const byId3 = new Map(items.map((x) => [x.id, x]));
+        fq.forEach(([iid, k, fx]) => { const v = RF().fromExcel(fx, (col, row) => (inv[col] && rowItem[row] ? { id: rowItem[row], col: inv[col] } : null)); if (v) { byId3.get(iid)[k + 'F'] = v; nf2++; } }); }
+      items.forEach((x) => { if (!x.qtyF) delete x.qtyF; if (!x.priceF) delete x.priceF; });
       const gone = (r.items || []).filter((x) => !used.has(x.id)).length;
-      const T0 = S.rabTotals(curR()); r.items = items; const T1 = S.rabTotals(r);
-      if (!confirm(`Impor ${items.length} item dari Excel?\n\nGrand total: ${rp(T0.grand)} → ${rp(T1.grand)}${gone ? `\n${gone} item yang tidak ada di Excel akan dihapus dari RAB.` : ''}`)) return;
-      await W.save('rab', r); W.render(); W.toast('RAB diperbarui dari Excel');
+      const T0 = S.rabTotals(curR()); r.items = items; if (RF()) RF().evalRab(r); const T1 = S.rabTotals(r);
+      if (!confirm(`Impor ${items.length} item dari Excel?${nf2 ? ` (${nf2} rumus ikut terbawa)` : ''}\n\nGrand total: ${rp(T0.grand)} → ${rp(T1.grand)}${gone ? `\n${gone} item yang tidak ada di Excel akan dihapus dari RAB.` : ''}`)) return;
+      await saveRab(r); W.render(); W.toast('RAB diperbarui dari Excel');
     } catch (err) { W.toast('Gagal impor: ' + err.message); }
   }
   // event spreadsheet (didaftarkan sekali)
@@ -991,7 +1040,12 @@
     tr.dataset.ahsp = a.id; rgLive(tr); rgQueue(); W.toast('Harga dari analisa: ' + rp(k.total) + ' / ' + (a.unit || ''));
   });
   document.addEventListener('paste', (e) => { const i = e.target; if (i.closest && i.closest('table.rg') && !i.readOnly) rgPaste(e); });
-  document.addEventListener('focusout', (e) => { const i = e.target; if (i.dataset && i.dataset.c === 'price' && i.closest('table.rg') && !i.readOnly) { const v = C.parseNum(i.value); i.value = v ? money(v) : ''; } });
+  document.addEventListener('focusout', (e) => { const i = e.target; if (!i.dataset || !i.closest || !i.closest('table.rg') || i.closest('table.rap')) return; const fb = $('#rgFx'); if (fb) fb.hidden = true;
+    if (i.dataset.f && i.value === i.dataset.f) { i.value = i.dataset.shown; return; }
+    if (i.dataset.c === 'price' && !i.readOnly && !(RF() && RF().isFormula(i.value))) { const v = C.parseNum(i.value); i.value = v ? money(v) : ''; } });
+  document.addEventListener('focusin', (e) => { const i = e.target; if (!i.dataset || !i.closest || !i.closest('table.rg') || i.closest('table.rap')) return; const fb = $('#rgFx');
+    if (i.dataset.f) { if (!i.readOnly) { i.value = i.dataset.f; setTimeout(() => { try { i.setSelectionRange(i.value.length, i.value.length); } catch (er) {} }, 0); } if (fb) { fb.hidden = false; $('#rgFxT').textContent = ' ' + i.dataset.f + '  →  ' + i.dataset.shown; } }
+    else if (fb) fb.hidden = true; });
   document.addEventListener('change', (e) => { if (e.target.id === 'rgImp') { const f = e.target.files[0]; e.target.value = ''; if (f) rgImport(f); } });
   function rgMenu(id, el) {
     document.querySelectorAll('.kpop').forEach((x) => x.remove());
@@ -1011,7 +1065,7 @@
     else if (a === 's-rg-ins') r.items.splice(i + 1, 0, { id: C.uid(), division: r.items[i].division, room: r.items[i].room, desc: '', qty: 0, price: 0, unit: '', comps: [] });
     else if (a === 's-rg-del') { if (!confirm('Hapus baris "' + (r.items[i].desc || 'kosong') + '"?')) return; r.items.splice(i, 1); }
     else if (a === 's-rg-form') { rItemForm(curR(), i); return; }
-    await W.save('rab', r); W.render();
+    await saveRab(r); W.render();
   }
 
   window.Studio = {
