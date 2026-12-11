@@ -377,6 +377,7 @@
   function rabPdfSheet(r) {
     W.openSheet(`<form data-form="s-rpdf" data-id="${r.id}" data-m="${W.ui._rpdfMode || 'dl'}">${W.head('PDF RAB / BOQ')}
       <div class="s muted">Halaman RAB/BOQ dan rekap per divisi selalu disertakan.</div>
+      <label class="chk"><input type="checkbox" name="composition" ${cfg().rabPdfComp ? 'checked' : ''}> Tampilkan komposisi biaya (material / upah / alat) di bawah rekap</label>
       <label class="chk"><input type="checkbox" name="analysis" ${cfg().rabPdfAnalysis ? 'checked' : ''}> Lampirkan analisa harga satuan</label>
       <label class="chk"><input type="checkbox" name="resources" ${cfg().rabPdfRes ? 'checked' : ''}> Lampirkan rekap kebutuhan material &amp; upah</label>
       <div class="s muted">Untuk klien biasanya cukup tanpa lampiran. Lampiran berguna untuk tim lapangan dan belanja material.</div>
@@ -766,8 +767,8 @@
         return 'done';
       }
       case 's-rpdf': {
-        const opts = { analysis: !!d.analysis, resources: !!d.resources };
-        await W.save('config', Object.assign({}, W.R.get('config') || {}, { id: 'config', rabPdfAnalysis: opts.analysis, rabPdfRes: opts.resources }));
+        const opts = { analysis: !!d.analysis, resources: !!d.resources, composition: !!d.composition };
+        await W.save('config', Object.assign({}, W.R.get('config') || {}, { id: 'config', rabPdfAnalysis: opts.analysis, rabPdfRes: opts.resources, rabPdfComp: opts.composition }));
         const btn = f.querySelector('[type=submit]');
         await pdfOut('r', W.byId(id), f.dataset.m, btn, opts); W.closeSheet(); return true;
       }

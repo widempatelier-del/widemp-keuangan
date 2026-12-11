@@ -296,7 +296,7 @@
     d.text('TOTAL BOQ', SC.div, y + 15, { font: 'B', size: 8, color: COL.white }); d.text(rp(T.subtotal), SC.tot, y + 15, { font: 'B', size: 8, color: COL.white, align: 'right' }); d.text('100%', SC.pct, y + 15, { font: 'B', size: 8, color: COL.white, align: 'right' });
     y += 34;
     const R = S.rabResources(r);
-    if (R.list.length) {
+    if (opts.composition && R.list.length) {
       label(d, 'Komposisi biaya (sebelum overhead & profit)', X0, y + 8, { size: 7.5 }); y += 16;
       Object.keys(S.KINDS).forEach((k) => { if (!R.by[k]) return; d.text(`${S.KINDS[k]}`, SC.div, y + 10, { size: 8 }); d.text(rp(R.by[k]), SC.tot, y + 10, { size: 8, align: 'right' }); d.text(nf(Math.round(R.by[k] / (T.subtotal || 1) * 10000) / 100) + '%', SC.pct, y + 10, { size: 8, align: 'right' }); y += 15; });
     }
