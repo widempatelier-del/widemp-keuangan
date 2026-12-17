@@ -56,7 +56,7 @@
       body = `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn primary" data-act="s-new-q">＋ Buat penawaran</button></div><div class="seg sm" style="margin-bottom:10px"><button data-act="s-qfilter" data-k="" class="${!ui.qFilter ? 'on in' : ''}">Semua</button>${st}</div>
       <div class="card">${list.length ? list.map((q) => { const T = S.quoteTotals(q); return `
         <div class="row click" data-act="s-open-q" data-id="${q.id}"><div class="grow"><div class="t">${esc(q.client || 'Tanpa klien')} <span class="badge ${STATUS[q.status || 'draft'][1]}">${STATUS[q.status || 'draft'][0]}</span></div>
-        <div class="s">${esc(q.number)} · ${esc(S.TEMPLATES[q.tpl].label)}${q.projectName ? ' · ' + esc(q.projectName) : ''} · ${W.fmtDate(q.date)}</div></div><div class="amt">${rp(T.total)}</div></div>`; }).join('')
+        <div class="s">${esc(q.number)} · ${esc(S.qLabel(q))}${q.projectName ? ' · ' + esc(q.projectName) : ''} · ${W.fmtDate(q.date)}</div></div><div class="amt">${rp(T.total)}</div></div>`; }).join('')
         : '<div class="empty">Belum ada penawaran.<br>Ketuk + untuk membuat, atau buat dari RAB.</div>'}</div>
       <button class="fab" data-act="s-new-q" aria-label="Penawaran baru">+</button>`;
     } else {
@@ -91,8 +91,8 @@
     return `
     <div class="actions" style="margin-top:0"><button class="btn sm" data-act="back">← Kembali</button><button class="btn sm" data-act="s-q-info">Ubah info</button><button class="btn sm" data-act="s-q-dup">Duplikat</button></div>
     <h2 style="margin-top:0">${esc(q.number)} <span class="badge ${st[1]}">${st[0]}</span></h2>
-    ${q.tpl === 'pv' ? (() => { const vp = S.visitPlan(q); return vp ? `<div class="note" style="margin-bottom:10px">Kontrak kunjungan: <b>${vp.count} kunjungan × ${rp(vp.rate)}</b> = ${rp(vp.count * vp.rate)} · jadwal ${esc(S.VFREQ[vp.freq] || '')}${vp.start ? ' · mulai ' + W.fmtDate(vp.start) : ''}. Ubah jumlah/tarif lewat item “Kunjungan Pengawasan Lapangan”, jadwal lewat Ubah info. Setelah disetujui, kunjungan dicatat & ditagih dari Widemp Proyek → Kunjungan Pengawasan.</div>` : '<div class="note" style="margin-bottom:10px">Tambahkan item bersatuan <b>kunjungan</b> (jumlah = jumlah kunjungan, harga = tarif per kunjungan).</div>'; })() : ''}
-    <div class="muted" style="margin-bottom:10px">${esc(TPL.label)} · ${esc(q.client || 'Tanpa klien')}${q.projectName ? ' · ' + esc(q.projectName) : ''}${q.location ? ' · ' + esc(q.location) : ''}${q.area ? ' · ± ' + nf(q.area) + ' m²' : ''}</div>
+    ${S.hasPv(q) ? (() => { const vp = S.visitPlan(q); return vp ? `<div class="note" style="margin-bottom:10px">Kontrak kunjungan: <b>${vp.count} kunjungan × ${rp(vp.rate)}</b> = ${rp(vp.count * vp.rate)} · jadwal ${esc(S.VFREQ[vp.freq] || '')}${vp.start ? ' · mulai ' + W.fmtDate(vp.start) : ''}. Ubah jumlah/tarif lewat item “Kunjungan Pengawasan Lapangan”, jadwal lewat Ubah info. Setelah disetujui, kunjungan dicatat & ditagih dari Widemp Proyek → Kunjungan Pengawasan.</div>` : '<div class="note" style="margin-bottom:10px">Tambahkan item bersatuan <b>kunjungan</b> (jumlah = jumlah kunjungan, harga = tarif per kunjungan).</div>'; })() : ''}
+    <div class="muted" style="margin-bottom:10px">${esc(S.qLabel(q))} · ${esc(q.client || 'Tanpa klien')}${q.projectName ? ' · ' + esc(q.projectName) : ''}${q.location ? ' · ' + esc(q.location) : ''}${q.area ? ' · ± ' + nf(q.area) + ' m²' : ''}</div>
     <div class="stat"><div class="l">${esc(TPL.totalLabel.charAt(0) + TPL.totalLabel.slice(1).toLowerCase())}</div><div class="v">${rp(T.total)}</div>
       ${q.tpl === 'cf' ? `<div class="s muted">Fee jasa ${rp(T.fee)} · estimasi biaya proyek ${rp(T.cost)}</div>` : ''}
       ${TPL.perM2 && Number(q.area) ? `<div class="s muted">± ${rp(Math.round(T.total / q.area))} / m²</div>` : ''}</div>
@@ -146,8 +146,8 @@
     const tpls = fromRab ? ['db', 'cf', 'pi'] : Object.keys(S.TEMPLATES);
     W.openSheet(`<form data-form="s-newq" data-rab="${fromRab ? fromRab.id : ''}">${W.head(fromRab ? 'Penawaran dari RAB' : 'Penawaran baru')}
       ${fromRab ? `<div class="s muted">${esc(fromRab.projectName || '')} · ${rp(S.rabTotals(fromRab).grand)}</div>` : ''}
-      <label>Jenis penawaran</label>
-      <div class="pick">${tpls.map((k, i) => `<label class="pickopt"><input type="radio" name="tpl" value="${k}" ${i === 0 ? 'checked' : ''}><span><b>${esc(S.TEMPLATES[k].label)}</b><small>${esc(S.TEMPLATES[k].subtitle)}${fromRab ? ' · ' + ({ db: 'total per divisi, sudah termasuk overhead & profit', cf: 'material, upah, alat, subkon dari analisa', pi: 'tiap item RAB jadi baris penawaran' }[k]) : ''}</small></span></label>`).join('')}</div>
+      <label>Jenis penawaran</label>${fromRab ? '' : '<div class="s muted" style="margin:-2px 0 6px">Boleh centang lebih dari satu untuk menggabungkan beberapa jasa dalam satu penawaran. Jenis paling atas yang dicentang jadi jenis utama (jadwal pembayaran &amp; syarat). Cost &amp; Fee tidak bisa digabung.</div>'}
+      <div class="pick">${tpls.map((k, i) => `<label class="pickopt"><input type="${fromRab ? 'radio' : 'checkbox'}" name="tpl" value="${k}" ${i === 0 ? 'checked' : ''}><span><b>${esc(S.TEMPLATES[k].label)}</b><small>${esc(S.TEMPLATES[k].subtitle)}${fromRab ? ' · ' + ({ db: 'total per divisi, sudah termasuk overhead & profit', cf: 'material, upah, alat, subkon dari analisa', pi: 'tiap item RAB jadi baris penawaran' }[k]) : ''}</small></span></label>`).join('')}</div>
       ${!fromRab && rabs().length ? `<label>Ambil rincian dari RAB (opsional)</label><select name="rabId"><option value="">— tanpa RAB —</option>${rabs().map((r) => opt(r.id, (r.projectName || 'RAB') + ' · ' + rp(S.rabTotals(r).grand))).join('')}</select>
         <div class="s muted">RAB hanya dipakai untuk Design &amp; Build, Cost &amp; Fee, dan Produksi Interior.</div>` : ''}
       ${W.foot()}</form>`);
@@ -164,7 +164,7 @@
       <label>Telepon / email</label><input name="contact" value="${esc(q.contact || '')}">
       <label>Nama proyek</label><input name="projectName" value="${esc(q.projectName || '')}">
       <div class="cols"><div><label>Lokasi</label><input name="location" value="${esc(q.location || '')}"></div><div><label>Luas area (m²)</label><input name="area" inputmode="decimal" value="${esc(q.area ? nf(q.area) : '')}"></div></div>
-      ${q.tpl === 'pv' ? `<div class="cols"><div><label>Jadwal kunjungan</label><select name="visitFreq">${Object.entries(S.VFREQ).map(([k, l]) => opt(k, l, (q.visitFreq || 'mingguan') === k)).join('')}</select></div><div><label>Kunjungan pertama</label><input type="date" name="visitStart" value="${esc(q.visitStart || '')}"></div></div>` : ''}
+      ${S.hasPv(q) ? `<div class="cols"><div><label>Jadwal kunjungan</label><select name="visitFreq">${Object.entries(S.VFREQ).map(([k, l]) => opt(k, l, (q.visitFreq || 'mingguan') === k)).join('')}</select></div><div><label>Kunjungan pertama</label><input type="date" name="visitStart" value="${esc(q.visitStart || '')}"></div></div>` : ''}
       <label>Jenis bangunan (untuk kalimat lingkup)</label><input name="buildingType" value="${esc(q.buildingType || '')}" placeholder="mis. rumah tinggal 2 lantai">
       ${q.tpl === 'cf' || q.tpl === 'desain' || q.tpl === 'pw' ? '' : '<div class="s muted">Item ber-satuan m² ikut berubah bila luas area diubah.</div>'}
       <div class="cols"><div><label>Penanda tangan</label><input name="signerName" value="${esc(q.signerName || '')}"></div><div><label>Jabatan</label><input name="signerTitle" value="${esc(q.signerTitle || '')}"></div></div>
@@ -242,15 +242,15 @@
     }
     const P = S.projectFromQuote(q);
     if (!P.contract) return W.toast('Nilai penawaran masih 0');
-    if (q.tpl === 'pv' && !P.visitPlan) return W.toast('Belum ada item bersatuan "kunjungan" di penawaran');
-    if (!confirm(q.tpl === 'pv' ? `Buat proyek "${q.projectName || q.client}" — pengawasan ${P.visitPlan.count} kunjungan × ${rp(P.visitPlan.rate)} (total ${rp(P.contract)})? Tagihan dibuat per kunjungan dari Widemp Proyek.` : `Buat proyek "${q.projectName || q.client}" dengan nilai kontrak ${rp(P.contract)} dan ${P.terms.length} termin?`)) return;
+    if (S.hasPv(q) && !P.visitPlan) return W.toast('Belum ada item bersatuan "kunjungan" di penawaran');
+    if (!confirm(q.tpl === 'pv' || (S.hasPv(q) && S.tplsOf(q).length > 1) ? `Buat proyek "${q.projectName || q.client}" — pengawasan ${P.visitPlan.count} kunjungan × ${rp(P.visitPlan.rate)} (total ${rp(P.contract)})? Tagihan dibuat per kunjungan dari Widemp Proyek.` : `Buat proyek "${q.projectName || q.client}" dengan nilai kontrak ${rp(P.contract)} dan ${P.terms.length} termin?`)) return;
     const clientId = q.clientId || await ensureClient(q.client);
     const p = await W.save('project', {
       name: q.projectName || q.client || q.number, client: q.client || '', attn: q.attn || '', address: q.address || '', service: S.TEMPLATES[q.tpl].label,
       progress: 0, contract: P.contract, status: 'aktif', createdAt: Date.now(), quoteId: q.id, clientId, location: q.location || '', visitPlan: P.visitPlan || undefined,
       note: `Dari penawaran ${q.number}` + (q.tpl === 'cf' ? ' (nilai kontrak = fee jasa; biaya proyek dibayar sesuai realisasi)' : q.tpl === 'pv' ? ` (pengawasan ${P.visitPlan.count} kunjungan × ${rp(P.visitPlan.rate)}, ditagih per kunjungan)` : ''),
     });
-    for (let i = 0; i < P.terms.length; i++) await W.save('term', { projectId: p.id, no: i + 1, label: P.terms[i].label, percent: P.terms[i].percent, billed: false, dueDate: '', note: P.terms[i].note || '' });
+    for (let i = 0; i < P.terms.length; i++) await W.save('term', { projectId: p.id, no: i + 1, label: P.terms[i].label, percent: P.terms[i].percent, fixed: P.terms[i].fixed != null ? P.terms[i].fixed : null, billed: false, dueDate: '', note: P.terms[i].note || '' });
     await W.save('quote', Object.assign({}, q, { status: 'disetujui', projectId: p.id, clientId, approvedAt: C.isoDate() }));
     if (q.rabId && W.byId(q.rabId)) await saveRab(Object.assign({}, W.byId(q.rabId), { projectId: p.id }));
     W.toast('Proyek dibuat di Keuangan');
@@ -695,9 +695,12 @@
     switch (kind) {
       case 's-newq': {
         const rab = W.byId(f.dataset.rab || d.rabId || '');
-        const tpl = d.tpl, today = C.isoDate();
+        const tpls = [...f.querySelectorAll('[name=tpl]:checked')].map((x) => x.value);
+        if (!tpls.length) { W.toast('Pilih minimal satu jenis penawaran'); return true; }
+        if (tpls.length > 1 && tpls.includes('cf')) { W.toast('Cost & Fee punya hitungan sendiri, buat sebagai penawaran terpisah'); return true; }
+        const tpl = tpls[0], today = C.isoDate();
         const useRab = rab && ['db', 'cf', 'pi'].includes(tpl);
-        const base = useRab ? S.quoteFromRab(tpl, rab, cfg(), today) : S.newQuote(tpl, cfg(), today);
+        const base = tpls.length > 1 ? S.combineQuote(tpls, cfg(), today, rab) : useRab ? S.quoteFromRab(tpl, rab, cfg(), today) : S.newQuote(tpl, cfg(), today);
         if (!useRab && rab) Object.assign(base, { projectName: rab.projectName, client: rab.client, location: rab.location, clientId: rab.clientId });
         base.signerName = cfg().signerName || cfg().accName || ''; base.signerTitle = cfg().signerTitle || 'Principal Architect';
         if (base.clientId || base.client) {
@@ -711,7 +714,7 @@
         const q = deep(curQ()), area = C.parseDec(d.area);
         Object.assign(q, { number: d.number.trim(), date: d.date, validDays: Number(d.validDays) || 14, client: d.client.trim(), attn: d.attn.trim(), address: d.address.trim(), contact: d.contact.trim(), projectName: d.projectName.trim(), location: d.location.trim(), area, buildingType: d.buildingType.trim(), signerName: d.signerName.trim(), signerTitle: d.signerTitle.trim() });
         if (area) q.sections.forEach((s) => s.items.forEach((it) => { if (it.area) it.qty = area; }));
-        if (q.tpl === 'pv') { q.visitFreq = d.visitFreq || 'mingguan'; q.visitStart = d.visitStart || ''; }
+        if (S.hasPv(q)) { q.visitFreq = d.visitFreq || 'mingguan'; q.visitStart = d.visitStart || ''; }
         q.clientId = await ensureClient(q.client, { pic: q.attn.split('/')[0].trim(), title: (q.attn.split('/')[1] || '').trim(), address: q.address });
         await saveQ(q); return 'done';
       }

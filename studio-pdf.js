@@ -35,7 +35,7 @@
     header();
     d.text('QUOTATION', X0, y + 18, { font: 'B', size: 22, color: COL.dark });
     label(d, 'Surat Penawaran Harga', X0, y + 34);
-    d.text(TPL.subtitle, X0, y + 46, { size: 8.5 });
+    d.text(S.qSubtitle ? S.qSubtitle(q) : TPL.subtitle, X0, y + 46, { size: 8.5 });
     y += 58; d.line(X0, y, X1, y, COL.line, 0.8); y += 18;
     // kepada & detail
     const MX = 318, VX = 398;

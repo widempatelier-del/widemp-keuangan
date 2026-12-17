@@ -187,7 +187,7 @@
   function visitItem(q) { return (q.sections || []).flatMap((s) => s.items || []).find((x) => /kunjungan/i.test(x.unit || '')); }
   function visitPlan(q) { const x = visitItem(q); return x ? { count: Math.round(num(x.qty)), rate: r0(num(x.price)), freq: q.visitFreq || 'mingguan', start: q.visitStart || '' } : null; }
   function fillTokens(s, q, cfg) {
-    const vp = q.tpl === 'pv' ? visitPlan(q) : null;
+    const vp = hasPv(q) ? visitPlan(q) : null;
     const v = { kota: (cfg && cfg.city) || 'Cianjur', kunjungan: vp ? vp.count : q.visits || 2, frekuensi: VFREQ[(q.visitFreq || 'mingguan')] || VFREQ.mingguan, tarif: vp ? 'Rp ' + String(vp.rate).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : 'Rp …', pemeliharaan: q.maintDays || 90, mingguDesain: q.designWeeks || '…', hariKerja: q.workDays || '…', batasBelanja: q.approvalLimit ? 'Rp ' + String(r0(q.approvalLimit)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : 'Rp …', garansi: q.warrantyMonths || 6 };
     return String(s || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
   }
@@ -449,6 +449,27 @@ b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Ko
   };
   Object.keys(TEMPLATES).forEach((k) => { TEMPLATES[k].terms = TERMS[k]; });
 
+  const tplsOf = (q) => (q.tpls && q.tpls.length ? q.tpls : [q.tpl]);
+  const hasPv = (q) => tplsOf(q).includes('pv');
+  const qLabel = (q) => tplsOf(q).map((k) => (TEMPLATES[k] || {}).label || k).join(' + ');
+  const qSubtitle = (q) => (tplsOf(q).length > 1 ? 'Penawaran Jasa Terpadu · ' + qLabel(q) : (TEMPLATES[q.tpl] || {}).subtitle || '');
+  // gabungkan beberapa jenis jasa dalam satu penawaran: rincian biaya & lingkup digabung, syarat jenis utama + ketentuan khusus jasa lain
+  function combineQuote(tpls, cfg, date, rab) {
+    const RABT = ['db', 'cf', 'pi'], mk = (k) => (rab && RABT.includes(k) ? quoteFromRab(k, rab, cfg, date) : newQuote(k, cfg, date));
+    const q = mk(tpls[0]); if (tpls.length < 2) return q;
+    const lab = (k) => TEMPLATES[k].label.toUpperCase(), pre = (k, secs) => secs.map((s) => Object.assign({}, s, { title: lab(k) + ' — ' + s.title }));
+    q.sections = pre(tpls[0], q.sections); q.scope = TEMPLATES[tpls[0]].scope;
+    const heads = new Set(parseTerms(q.terms).filter((x) => x.h).map((x) => x.text.toLowerCase())); let extra = '';
+    let n = parseTerms(q.terms).filter((x) => x.h).length;
+    tpls.slice(1).forEach((k) => {
+      const o = mk(k); q.sections = q.sections.concat(pre(k, o.sections)); q.scope += '\n\n' + TEMPLATES[k].scope;
+      if (k === 'pv') { q.visitFreq = o.visitFreq; }
+      let keep = false;
+      String(TEMPLATES[k].terms || '').split('\n').forEach((line) => { const m = line.match(/^(\d+)\.\s+(.*)$/); if (m) { keep = !heads.has(m[2].toLowerCase()); if (keep) { heads.add(m[2].toLowerCase()); n++; extra += `\n${n}. ${m[2]} (${TEMPLATES[k].label})`; } return; } if (keep && line.trim()) extra += '\n' + line; });
+    });
+    q.terms = q.terms + extra; q.tpls = tpls.slice();
+    return q;
+  }
   function newQuote(tpl, cfg, date) {
     const T = TEMPLATES[tpl];
     return {
@@ -496,6 +517,7 @@ b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Ko
     const T = quoteTotals(q);
     const contract = T.contract;
     let terms;
+    const vp = hasPv(q) ? visitPlan(q) : null;
     if (q.tpl === 'pv') {
       terms = []; // ditagih per kunjungan dari Widemp Proyek (+ item opsional ditagih manual)
     } else if (q.tpl === 'cf') {
@@ -509,10 +531,12 @@ b. Penawaran yang telah ditandatangani Klien menjadi dasar kesepakatan kerja. Ko
       if (terms.length) terms[terms.length - 1].percent = Math.round((100 - used + terms[terms.length - 1].percent) * 100) / 100;
     } else {
       const rows = q.schedule || [], n = rows.length;
+      const base = vp && q.tpl !== 'pv' ? contract - vp.count * vp.rate : contract; // kunjungan ditagih terpisah
       terms = rows.map((r, i) => ({ label: n === 1 ? 'Pembayaran penuh' : i === 0 ? 'Uang muka (DP)' : /retensi/i.test(r.desc) ? 'Retensi' : i === n - 1 ? 'Pelunasan' : 'Termin ' + (i + 1), percent: num(r.percent), note: r.desc }));
     }
-    return { contract, terms, visitPlan: q.tpl === 'pv' ? visitPlan(q) : null };
+    if (vp && q.tpl !== 'pv' && q.tpl !== 'cf') { const base = contract - vp.count * vp.rate; let acc = 0; terms.forEach((t, i) => { t.fixed = i === terms.length - 1 ? base - acc : Math.round(base * t.percent / 100); acc += t.fixed; t.percent = 0; }); }
+    return { contract, terms, visitPlan: vp };
   }
 
-  return { VFREQ, visitPlan, DIVISIONS, INTERIOR_DIVS, KINDS, SEED_PRICES, SEED_AHSP, TEMPLATES, ahspCalc, snapshot, rabTotals, rabResources, lineAmount, quoteTotals, scheduleAmounts, fillTokens, parseTerms, newQuote, quoteFromRab, projectFromQuote };
+  return { VFREQ, visitPlan, combineQuote, qLabel, qSubtitle, hasPv, tplsOf, DIVISIONS, INTERIOR_DIVS, KINDS, SEED_PRICES, SEED_AHSP, TEMPLATES, ahspCalc, snapshot, rabTotals, rabResources, lineAmount, quoteTotals, scheduleAmounts, fillTokens, parseTerms, newQuote, quoteFromRab, projectFromQuote };
 });
