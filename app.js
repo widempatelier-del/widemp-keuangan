@@ -941,8 +941,11 @@
     openSheet(`<form data-form="addendum" data-id="${p.id}">${head('Addendum ' + no + ' · ' + esc(p.name))}
       <div class="s muted">Nilai kontrak saat ini ${rp(s.contract)}</div>
       <label>Jenis perubahan</label><select name="kind"><option value="tambah">Pekerjaan tambah (nilai kontrak naik)</option><option value="kurang">Pekerjaan kurang (nilai kontrak turun)</option></select>
-      <label>Uraian pekerjaan</label><input name="desc" required placeholder="mis. Penambahan kanopi carport & pagar depan">
-      <div class="cols"><div><label>Nilai (Rp)</label><input name="amount" class="money" inputmode="numeric" required></div><div><label>Tanggal</label><input type="date" name="date" required value="${C.isoDate()}"></div></div>
+      <label>Judul addendum</label><input name="desc" required placeholder="mis. Penambahan kanopi carport & pagar depan">
+      <label>Tanggal</label><input type="date" name="date" required value="${C.isoDate()}">
+      <h3 style="margin-top:16px;font-size:15px">Rincian pekerjaan</h3><div class="s muted" style="margin-bottom:6px">Seperti invoice: uraian, volume, satuan (m², m¹, m³, unit, ls), harga satuan.</div>
+      <div id="items">${itemRow({ qty: 1, unit: 'm²' })}</div>
+      <div class="actions"><button class="btn sm" type="button" data-act="add-item">+ Item</button><b id="addTotal" style="margin-left:auto">Total addendum Rp 0</b></div>
       <div class="cols"><div><label>No. addendum / dokumen</label><input name="ref" placeholder="mis. ADD-01/WA/XII/2026"></div><div class="add-t"><label>Jatuh tempo tagihan</label><input type="date" name="due"></div></div>
       <div class="add-t"><label>Penagihan pekerjaan tambah</label><select name="bill"><option value="term">Jadi termin baru (bisa dibuat invoice sendiri)</option><option value="split">Dibagi ke termin yang belum dibayar sesuai persen</option></select></div>
       <div class="add-k note" hidden>Pekerjaan kurang mengurangi termin terakhir yang belum dibayar & belum diinvoice.</div>
@@ -951,9 +954,10 @@
       ${foot()}</form>`);
   }
   async function addendumSave(p, d) {
-    const amt = C.parseNum(d.amount); if (!amt) return toast('Nilai belum diisi'), false;
+    const items = readItems(sheet.querySelector('form[data-form=addendum]')).map((i) => Object.assign(i, { amount: Math.round((Number(i.qty) || 0) * (Number(i.price) || 0)) }));
+    const amt = items.reduce((x, i) => x + i.amount, 0); if (!items.length || !amt) return toast('Isi minimal satu item dengan volume & harga'), false;
     const terms = of('term').filter((t) => t.projectId === p.id), txs = of('tx'), sched = C.projectSummary(p, terms, txs).sched;
-    const id = C.uid(), no = (p.addenda || []).length + 1, a = { id, no, date: d.date, amount: d.kind === 'kurang' ? -amt : amt, desc: d.desc.trim(), ref: (d.ref || '').trim(), note: (d.note || '').trim(), adj: [] };
+    const id = C.uid(), no = (p.addenda || []).length + 1, a = { id, no, date: d.date, amount: d.kind === 'kurang' ? -amt : amt, items, desc: d.desc.trim(), ref: (d.ref || '').trim(), note: (d.note || '').trim(), adj: [] };
     let newTerm = null;
     if (d.kind === 'tambah' && d.bill === 'split') {
       const open = sched.filter((t) => t.remaining > 0 && !termInvoice(t.id) && !(t.fixed != null && t.fixed !== '')); const tot = open.reduce((x, t) => x + t.amount, 0);
@@ -980,7 +984,9 @@
       meta: ['Proyek: ' + p.name + (p.client ? '   ·   Pemberi tugas: ' + p.client : ''), p.address ? 'Lokasi: ' + p.address : ''],
       boxes: [[['Nilai kontrak sebelum', rp(before)], ['Addendum ' + a.no, (a.amount >= 0 ? '+' : '−') + rp(Math.abs(a.amount)), a.amount >= 0 ? '#4f6a33' : '#9b5a3c'], ['Nilai kontrak baru', rp(after)]]],
       sections: [
-        { title: 'Rincian perubahan pekerjaan', cols: [{ h: 'URAIAN', w: 60 }, { h: 'JENIS', w: 20 }, { h: 'NILAI', w: 20, align: 'right' }], rows: [{ cells: [a.desc, a.amount >= 0 ? 'Tambah' : 'Kurang', (a.amount >= 0 ? '' : '−') + rp(Math.abs(a.amount))] }] },
+        { title: 'Rincian pekerjaan ' + (a.amount >= 0 ? 'tambah' : 'kurang'), cols: [{ h: 'NO', w: 6 }, { h: 'URAIAN PEKERJAAN', w: 42 }, { h: 'VOLUME', w: 11, align: 'right' }, { h: 'SAT', w: 8 }, { h: 'HARGA SATUAN', w: 16, align: 'right' }, { h: 'JUMLAH', w: 17, align: 'right' }],
+          rows: (a.items && a.items.length ? a.items : [{ desc: a.desc, qty: 1, unit: 'ls', price: Math.abs(a.amount) }]).map((it, i) => ({ cells: [String(i + 1), it.desc + (it.details ? ' — ' + it.details.split('\n').filter(Boolean).join(', ') : ''), C.fmtNum(it.qty), it.unit || '', rp(it.price), rp(Math.round((Number(it.qty) || 0) * (Number(it.price) || 0)))] }))
+            .concat([{ bold: true, cells: ['', 'Total pekerjaan ' + (a.amount >= 0 ? 'tambah' : 'kurang'), '', '', '', (a.amount >= 0 ? '' : '−') + rp(Math.abs(a.amount))] }]) },
         { title: 'Riwayat nilai kontrak', cols: [{ h: 'DOKUMEN', w: 40 }, { h: 'TANGGAL', w: 20 }, { h: 'PERUBAHAN', w: 20, align: 'right' }, { h: 'NILAI KONTRAK', w: 20, align: 'right' }],
           rows: [{ cells: ['Kontrak awal', '-', '-', rp(base)] }].concat(live.reduce((acc, x) => { const prev = acc.length ? acc[acc.length - 1].v : base; acc.push({ v: prev + x.amount, cells: ['Addendum ' + x.no + (x.ref ? ' (' + x.ref + ')' : ''), PDFF.tanggal(x.date), (x.amount >= 0 ? '+' : '−') + rp(Math.abs(x.amount)), rp(prev + x.amount)], bold: x.id === a.id }); return acc; }, [])) },
         { title: 'Ketentuan', text: `Dengan addendum ini, nilai kontrak pekerjaan "${p.name}" berubah dari ${rp(before)} menjadi ${rp(after)}. ${a.amount >= 0 ? 'Pekerjaan tambah ditagihkan sesuai jadwal pembayaran yang disepakati.' : 'Nilai pekerjaan kurang diperhitungkan pada tagihan berikutnya.'} Ketentuan lain dalam kontrak/penawaran awal tetap berlaku.${a.note ? ' Catatan: ' + a.note : ''}` },
@@ -1348,7 +1354,7 @@
     const t = e.target;
     if (t.classList.contains('money')) t.value = fmtMoneyInput(t.value);
     if (t.matches('.termrow [name=percent]')) updTermSum();
-    if (t.closest('form[data-form=invoice]')) updInvTotal();
+    if (t.closest('form[data-form=invoice],form[data-form=addendum]')) updInvTotal();
     if (t.closest('form[data-form=daily]')) updDayTotal();
     if (t.classList.contains('sal-n') && t.form) salRefresh(t.form);
     if (window.Studio) window.Studio.input(e);
@@ -1427,6 +1433,8 @@
     })).filter((i) => i.desc || i.price);
   }
   function updInvTotal() {
+    const fa = sheet.querySelector('form[data-form=addendum]'), ea = $('#addTotal');
+    if (fa && ea) { const t = readItems(fa).reduce((x, i) => x + Math.round((Number(i.qty) || 0) * (Number(i.price) || 0)), 0); ea.textContent = 'Total addendum ' + rp(t); return; }
     const f = sheet.querySelector('form[data-form=invoice]'); const el = $('#invTotal'); if (!f || !el) return;
     const t = C.invoiceTotals({ items: readItems(f), discount: C.parseNum(f.discount.value), taxPct: C.parseDec(f.taxPct.value) });
     el.textContent = 'Total ' + rp(t.total);
@@ -1443,6 +1451,8 @@
       if (term) {
         const s = C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), of('tx')).sched.find((t) => t.id === term.id);
         d.items = [{ desc: term.fixed != null && term.fixed !== '' ? `${term.label} – ${p.name}` : `${term.label} (${C.fmtNum(term.percent)}%) – ${p.name}`, details: term.addendumId ? `Pekerjaan tambah sesuai addendum${term.note ? ' ' + term.note : ''}` : `Nilai kontrak ${rp(C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), []).contract)}`, qty: 1, price: s ? s.remaining || s.amount : 0 }];
+        const ad = term && term.addendumId && (p.addenda || []).find((x) => x.id === term.addendumId);
+        if (ad && (ad.items || []).length) d.items = ad.items.map((i) => ({ desc: i.desc, details: i.details, qty: i.qty, unit: i.unit, price: i.price }));
       } else if (p) d.items = [{ desc: p.name, qty: 1, price: p.contract }];
       else d.items = [{ qty: 1 }];
     }
