@@ -789,17 +789,23 @@
     ${window.Studio ? window.Studio.projectLinks(p) : ''}
     <div class="card"><div class="row" style="padding:0;border:0"><div class="grow"><div class="s">Progres pekerjaan</div><div class="bar" style="height:8px"><i style="width:${Number(p.progress) || 0}%"></i></div></div><div class="amt">${Number(p.progress) || 0}%</div></div></div>
     <div class="grid g4">
-      <div class="stat"><div class="l">Nilai kontrak</div><div class="v">${rp(s.contract)}</div></div>
+      <div class="stat${(p.addenda || []).length ? ' click' : ''}" ${(p.addenda || []).length ? 'data-act="add-sec"' : ''}><div class="l">Nilai kontrak${s.addenda ? ' (setelah addendum)' : ''}</div><div class="v">${rp(s.contract)}</div>${s.addenda ? `<div class="s muted" style="font-size:11px">awal ${rp(s.base)} ${s.addenda > 0 ? '+' : '−'} ${rp(Math.abs(s.addenda))}</div>` : ''}</div>
       <div class="stat"><div class="l">Diterima</div><div class="v in">${rp(s.received)}</div></div>
       <div class="stat"><div class="l">Belum diterima</div><div class="v">${rp(s.remaining)}</div></div>
       <div class="stat"><div class="l">Biaya proyek</div><div class="v out">${rp(s.expense)}</div></div>
     </div>
     <div class="stat" style="margin-top:10px"><div class="l">Laba kasar (diterima − biaya)</div><div class="v ${s.profit < 0 ? 'out' : ''}">${rp(s.profit)}</div></div>
+    <h2 id="addSec">Addendum · pekerjaan tambah / kurang</h2>
+    <div class="card">${(p.addenda || []).filter((a) => !a.void).length ? (p.addenda || []).filter((a) => !a.void).map((a) => `<div class="row" style="align-items:flex-start"><div class="grow"><div class="t">Addendum ${a.no} · ${a.amount >= 0 ? 'Pekerjaan tambah' : 'Pekerjaan kurang'}</div>
+        <div class="s">${fmtDate(a.date)} · ${esc(a.desc || '')}${a.ref ? ' · No. ' + esc(a.ref) : ''}</div>
+        <div class="actions" style="margin:6px 0 0"><button class="btn sm" data-act="add-pdf" data-id="${p.id}" data-k="${a.id}">PDF addendum</button><button class="btn sm danger" data-act="add-del" data-id="${p.id}" data-k="${a.id}">Batalkan</button></div></div>
+        <div class="amt ${a.amount >= 0 ? 'in' : 'out'}">${a.amount >= 0 ? '+' : '−'}${rp(Math.abs(a.amount))}</div></div>`).join('') + `<div class="row"><div class="grow t">Nilai kontrak awal ${rp(s.base)} → setelah addendum</div><div class="amt"><b>${rp(s.contract)}</b></div></div>` : '<div class="empty">Belum ada addendum. Catat di sini bila ada pekerjaan tambah/kurang yang mengubah nilai kontrak.</div>'}
+      <div class="actions"><button class="btn sm primary" data-act="add-new" data-id="${p.id}">+ Addendum / pekerjaan tambah</button></div></div>
     <h2>Termin pembayaran</h2>
     <div class="card">
       ${s.sched.length ? s.sched.map((t) => `
       <div class="row" style="align-items:flex-start">
-        <div class="grow"><div class="t">${esc(t.label)} · ${C.fmtNum(t.percent)}% ${statusBadge(t, today)}</div>
+        <div class="grow"><div class="t">${esc(t.label)}${t.fixed != null && t.fixed !== '' ? '' : ' · ' + C.fmtNum(t.percent) + '%'} ${statusBadge(t, today)}</div>
           <div class="s">${rp(t.amount)} · dibayar ${rp(t.paid)} · jatuh tempo ${fmtDate(t.dueDate)}</div>
           <div class="actions" style="margin:6px 0 0">
             ${t.remaining > 0 ? `<button class="btn sm primary" data-act="pay-term" data-id="${t.id}">Catat pembayaran</button>` : ''}
@@ -929,6 +935,56 @@
     return `<div class="termrow" data-tid="${t.id || ''}"><input name="label" placeholder="Nama" value="${esc(t.label || '')}">
       <input name="percent" inputmode="decimal" placeholder="%" value="${t.percent != null ? t.percent : ''}">
       <input name="due" type="date" value="${esc(t.dueDate || '')}"><button class="btn sm danger" type="button" data-act="rm-term">✕</button></div>`;
+  }
+  function addendumForm(p) {
+    const no = (p.addenda || []).length + 1, s = C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), of('tx'));
+    openSheet(`<form data-form="addendum" data-id="${p.id}">${head('Addendum ' + no + ' · ' + esc(p.name))}
+      <div class="s muted">Nilai kontrak saat ini ${rp(s.contract)}</div>
+      <label>Jenis perubahan</label><select name="kind"><option value="tambah">Pekerjaan tambah (nilai kontrak naik)</option><option value="kurang">Pekerjaan kurang (nilai kontrak turun)</option></select>
+      <label>Uraian pekerjaan</label><input name="desc" required placeholder="mis. Penambahan kanopi carport & pagar depan">
+      <div class="cols"><div><label>Nilai (Rp)</label><input name="amount" class="money" inputmode="numeric" required></div><div><label>Tanggal</label><input type="date" name="date" required value="${C.isoDate()}"></div></div>
+      <div class="cols"><div><label>No. addendum / dokumen</label><input name="ref" placeholder="mis. ADD-01/WA/XII/2026"></div><div class="add-t"><label>Jatuh tempo tagihan</label><input type="date" name="due"></div></div>
+      <div class="add-t"><label>Penagihan pekerjaan tambah</label><select name="bill"><option value="term">Jadi termin baru (bisa dibuat invoice sendiri)</option><option value="split">Dibagi ke termin yang belum dibayar sesuai persen</option></select></div>
+      <div class="add-k note" hidden>Pekerjaan kurang mengurangi termin terakhir yang belum dibayar & belum diinvoice.</div>
+      <label>Catatan / alasan</label><input name="note" placeholder="mis. permintaan klien, berita acara lapangan 12 Des">
+      <label class="chk"><input type="checkbox" name="mkInv"> Buat invoice pekerjaan tambah setelah disimpan</label>
+      ${foot()}</form>`);
+  }
+  async function addendumSave(p, d) {
+    const amt = C.parseNum(d.amount); if (!amt) return toast('Nilai belum diisi'), false;
+    const terms = of('term').filter((t) => t.projectId === p.id), txs = of('tx'), sched = C.projectSummary(p, terms, txs).sched;
+    const id = C.uid(), no = (p.addenda || []).length + 1, a = { id, no, date: d.date, amount: d.kind === 'kurang' ? -amt : amt, desc: d.desc.trim(), ref: (d.ref || '').trim(), note: (d.note || '').trim(), adj: [] };
+    let newTerm = null;
+    if (d.kind === 'tambah' && d.bill === 'split') {
+      const open = sched.filter((t) => t.remaining > 0 && !termInvoice(t.id) && !(t.fixed != null && t.fixed !== '')); const tot = open.reduce((x, t) => x + t.amount, 0);
+      if (!open.length || !tot) return toast('Tidak ada termin persen yang belum dibayar. Pilih "Jadi termin baru".'), false;
+      let acc = 0;
+      for (let i = 0; i < open.length; i++) { const t = open[i], add = i === open.length - 1 ? amt - acc : Math.round(amt * t.amount / tot); acc += add; a.adj.push({ termId: t.id, prevFixed: t.fixed != null ? t.fixed : null }); await save('term', Object.assign({}, byId(t.id), { fixed: t.amount + add, note: ((byId(t.id).note || '') + ` (+${rp(add)} addendum ${no})`).trim() })); }
+    } else if (d.kind === 'tambah') {
+      const mx = Math.max(0, ...terms.map((t) => t.no || 0));
+      newTerm = await save('term', { projectId: p.id, no: mx + 1, label: `Addendum ${no} – ${a.desc}`.slice(0, 80), percent: 0, fixed: amt, billed: false, dueDate: d.due || '', note: a.ref ? 'No. ' + a.ref : '', addendumId: id });
+      a.termId = newTerm.id;
+    } else {
+      const cand = sched.slice().reverse().find((t) => t.remaining >= amt && !termInvoice(t.id));
+      if (!cand) return toast('Tidak ada termin belum dibayar yang cukup untuk dikurangi ' + rp(amt) + '. Kurangi lewat Atur termin.'), false;
+      a.adj.push({ termId: cand.id, prevFixed: cand.fixed != null ? cand.fixed : null });
+      await save('term', Object.assign({}, byId(cand.id), { fixed: cand.amount - amt, note: ((byId(cand.id).note || '') + ` (−${rp(amt)} addendum ${no})`).trim() }));
+    }
+    await save('project', Object.assign({}, byId(p.id), { addenda: (byId(p.id).addenda || []).concat([a]) }));
+    return newTerm || true;
+  }
+  async function addendumPdf(p, aid) {
+    const a = (p.addenda || []).find((x) => x.id === aid), live = (p.addenda || []).filter((x) => !x.void && x.no <= a.no);
+    const base = Number(p.contract) || 0, before = base + live.filter((x) => x.no < a.no).reduce((s2, x) => s2 + x.amount, 0), after = before + a.amount, c = cfg();
+    return window.LaporanPDF.generic({ title: 'ADDENDUM ' + a.no, sub: (a.ref ? 'No. ' + a.ref + ' · ' : '') + PDFF.tanggal(a.date), heading: 'Addendum ' + a.no + ' — ' + (a.amount >= 0 ? 'Pekerjaan Tambah' : 'Pekerjaan Kurang'),
+      meta: ['Proyek: ' + p.name + (p.client ? '   ·   Pemberi tugas: ' + p.client : ''), p.address ? 'Lokasi: ' + p.address : ''],
+      boxes: [[['Nilai kontrak sebelum', rp(before)], ['Addendum ' + a.no, (a.amount >= 0 ? '+' : '−') + rp(Math.abs(a.amount)), a.amount >= 0 ? '#4f6a33' : '#9b5a3c'], ['Nilai kontrak baru', rp(after)]]],
+      sections: [
+        { title: 'Rincian perubahan pekerjaan', cols: [{ h: 'URAIAN', w: 60 }, { h: 'JENIS', w: 20 }, { h: 'NILAI', w: 20, align: 'right' }], rows: [{ cells: [a.desc, a.amount >= 0 ? 'Tambah' : 'Kurang', (a.amount >= 0 ? '' : '−') + rp(Math.abs(a.amount))] }] },
+        { title: 'Riwayat nilai kontrak', cols: [{ h: 'DOKUMEN', w: 40 }, { h: 'TANGGAL', w: 20 }, { h: 'PERUBAHAN', w: 20, align: 'right' }, { h: 'NILAI KONTRAK', w: 20, align: 'right' }],
+          rows: [{ cells: ['Kontrak awal', '-', '-', rp(base)] }].concat(live.reduce((acc, x) => { const prev = acc.length ? acc[acc.length - 1].v : base; acc.push({ v: prev + x.amount, cells: ['Addendum ' + x.no + (x.ref ? ' (' + x.ref + ')' : ''), PDFF.tanggal(x.date), (x.amount >= 0 ? '+' : '−') + rp(Math.abs(x.amount)), rp(prev + x.amount)], bold: x.id === a.id }); return acc; }, [])) },
+        { title: 'Ketentuan', text: `Dengan addendum ini, nilai kontrak pekerjaan "${p.name}" berubah dari ${rp(before)} menjadi ${rp(after)}. ${a.amount >= 0 ? 'Pekerjaan tambah ditagihkan sesuai jadwal pembayaran yang disepakati.' : 'Nilai pekerjaan kurang diperhitungkan pada tagihan berikutnya.'} Ketentuan lain dalam kontrak/penawaran awal tetap berlaku.${a.note ? ' Catatan: ' + a.note : ''}` },
+      ], sign: [['Pemberi tugas', p.client || '................................', p.attn || ''], ['Penyedia jasa', c.signerName || c.accName || c.businessName || 'Widemp Atelier', c.businessName || '']] }, bizInfo(), PDFF);
   }
   function termsForm(p) {
     const rows = C.scheduleAmounts(p, of('term').filter((t) => t.projectId === p.id));
@@ -1093,6 +1149,11 @@
         }
         if (window.CostFee) await window.CostFee.afterProjectSave(p, old);
         if (!old && cfx.model === 'costfee') { ui.tab = 'proj'; ui.pid = p.id; ui.cft = 'ringkas'; history.pushState({ pid: p.id }, ''); }
+      } else if (kind === 'addendum') {
+        const p = byId(id), r = await addendumSave(p, d); if (!r) return;
+        closeSheet(); render(); toast('Addendum tersimpan');
+        if (d.mkInv && r !== true) invoiceForm(null, { termId: r.id, projectId: p.id });
+        return;
       } else if (kind === 'terms') {
         const rows = [...f.querySelectorAll('.termrow')].map((r) => ({ tid: r.dataset.tid, label: r.querySelector('[name=label]').value.trim(), percent: parseFloat(r.querySelector('[name=percent]').value.replace(',', '.')) || 0, due: r.querySelector('[name=due]').value }));
         const sum = rows.reduce((s, r) => s + r.percent, 0);
@@ -1187,6 +1248,20 @@
         await del(id); closeSheet(); ui.pid = null; render(); break;
       }
       case 'edit-terms': termsForm(byId(id)); break;
+      case 'add-new': addendumForm(byId(id)); break;
+      case 'add-sec': { const h = document.getElementById('addSec'); if (h) h.scrollIntoView({ behavior: 'smooth' }); break; }
+      case 'add-pdf': { const p = byId(id); el.disabled = true; try { const blob = await addendumPdf(p, el.dataset.k), a2 = p.addenda.find((x) => x.id === el.dataset.k), name = `Addendum_${a2.no}_${slug(p.name)}.pdf`, f = new File([blob], name, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [f], title: name }); } catch (e2) {} }
+        else { const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } } catch (e2) { toast('Gagal: ' + e2.message); } el.disabled = false; break; }
+      case 'add-del': {
+        const p = byId(id), a = (p.addenda || []).find((x) => x.id === el.dataset.k), txs = of('tx');
+        if (a.termId && (C.paidFor(txs, a.termId) > 0 || termInvoice(a.termId))) { toast('Termin addendum ini sudah diinvoice/dibayar. Hapus invoice/pembayarannya dulu.'); break; }
+        if ((a.adj || []).some((j) => termInvoice(j.termId) || C.paidFor(txs, j.termId) > 0)) { toast('Termin yang disesuaikan addendum ini sudah diinvoice/dibayar.'); break; }
+        if (!confirm('Batalkan Addendum ' + a.no + ' (' + rp(a.amount) + ')? Termin dikembalikan seperti sebelumnya.')) break;
+        if (a.termId) await del(a.termId);
+        for (const j of a.adj || []) { const t = byId(j.termId); if (t) await save('term', Object.assign({}, t, { fixed: j.prevFixed, note: String(t.note || '').replace(new RegExp(' ?\\([+−][^)]*addendum ' + a.no + '\\)'), '') })); }
+        await save('project', Object.assign({}, p, { addenda: p.addenda.map((x) => (x.id === a.id ? Object.assign({}, x, { void: true }) : x)) }));
+        render(); toast('Addendum dibatalkan'); break; }
       case 'add-term': $('#tRows').insertAdjacentHTML('beforeend', termRow()); updTermSum(); break;
       case 'rm-term': el.closest('.termrow').remove(); updTermSum(); break;
       case 'pay-term': payForm(byId(id)); break;
@@ -1284,6 +1359,7 @@
     const t = e.target;
     if (window.Studio && window.Studio.change(e)) return;
     if (window.CostFee && window.CostFee.change(e)) return;
+    if (e.target.name === 'kind' && e.target.form && e.target.form.dataset.form === 'addendum') { const k = e.target.value === 'kurang'; e.target.form.querySelectorAll('.add-t').forEach((x) => { x.hidden = k; }); e.target.form.querySelectorAll('.add-k').forEach((x) => { x.hidden = !k; }); const mk = e.target.form.querySelector('[name=mkInv]'); if (mk) mk.closest('label').hidden = k; return; }
     if (t.id === 'fPeriod') { ui.period = t.value; try { localStorage.setItem('wk_period', t.value); } catch (err) { /* abaikan */ } render(); }
     else if (t.classList && t.classList.contains('sal-n') && t.form) salRefresh(t.form);
     else if (t.id === 'salEmp' && t.form && !t.form.dataset.id) { const e = byId(t.value); if (e) { t.form.base.value = fmtMoneyInput(e.base || 0); t.form.allow.value = fmtMoneyInput(e.allow || 0); salRefresh(t.form); } }
@@ -1366,7 +1442,7 @@
       if (p) Object.assign(d, { billTo: p.client || '', attn: p.attn || '', address: p.address || '', projectLabel: p.name });
       if (term) {
         const s = C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), of('tx')).sched.find((t) => t.id === term.id);
-        d.items = [{ desc: `${term.label} (${C.fmtNum(term.percent)}%) – ${p.name}`, details: `Nilai kontrak ${rp(p.contract)}`, qty: 1, price: s ? s.remaining || s.amount : 0 }];
+        d.items = [{ desc: term.fixed != null && term.fixed !== '' ? `${term.label} – ${p.name}` : `${term.label} (${C.fmtNum(term.percent)}%) – ${p.name}`, details: term.addendumId ? `Pekerjaan tambah sesuai addendum${term.note ? ' ' + term.note : ''}` : `Nilai kontrak ${rp(C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), []).contract)}`, qty: 1, price: s ? s.remaining || s.amount : 0 }];
       } else if (p) d.items = [{ desc: p.name, qty: 1, price: p.contract }];
       else d.items = [{ qty: 1 }];
     }

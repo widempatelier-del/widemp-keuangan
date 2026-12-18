@@ -180,6 +180,12 @@
       else if (sc.rows && sc.rows.length) table(ctx, sc.cols, sc.rows, { size: sc.size });
       else { d.text('Belum ada data.', ctx.X0, ctx.y + 6, { size: 8.5, color: COL.gray }); ctx.y += 24; }
     });
+    if (spec.sign) {
+      if (ctx.y + 110 > ctx.BOT) ctx.newPage();
+      const w = (ctx.X1 - ctx.X0 - 40) / 2; ctx.y += 10;
+      spec.sign.forEach((s, i) => { const x = ctx.X0 + i * (w + 40); d.text(s[0], x, ctx.y, { size: 8.5, color: COL.gray }); d.line(x, ctx.y + 70, x + w, ctx.y + 70, COL.line, 0.8); d.text(s[1] || '', x, ctx.y + 84, { font: 'B', size: 9, color: COL.dark }); if (s[2]) d.text(s[2], x, ctx.y + 96, { size: 8, color: COL.gray }); });
+      ctx.y += 104;
+    }
     ctx.footer();
     return d.build(spec.title);
   }

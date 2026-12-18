@@ -76,6 +76,7 @@
   const sumTx = (txs, pred) => txs.reduce((s, t) => (!t.deleted && pred(t) ? s + (Number(t.amount) || 0) : s), 0);
   const paidFor = (txs, termId) => sumTx(txs, (t) => t.kind === 'in' && t.termId === termId);
 
+  const addTotal = (p) => (p.addenda || []).filter((a) => !a.void).reduce((s, a) => s + (Number(a.amount) || 0), 0);
   function projectSummary(project, terms, txs) {
     const sched = scheduleAmounts(project, terms).map((t) => {
       const paid = paidFor(txs, t.id);
@@ -83,9 +84,9 @@
     });
     const received = sumTx(txs, (t) => t.kind === 'in' && t.projectId === project.id);
     const expense = sumTx(txs, (t) => t.kind === 'out' && t.projectId === project.id);
-    const contract = Number(project.contract) || 0;
+    const base = Number(project.contract) || 0, addenda = addTotal(project), contract = base + addenda;
     const billedOutstanding = sched.filter((t) => t.billed).reduce((s, t) => s + t.remaining, 0);
-    return { sched, contract, received, expense, remaining: Math.max(0, contract - received), billedOutstanding, profit: received - expense };
+    return { sched, contract, base, addenda, received, expense, remaining: Math.max(0, contract - received), billedOutstanding, profit: received - expense };
   }
 
   function piutangList(projects, terms, txs, today) {
@@ -228,7 +229,7 @@
     PERIODS, periodRange, rangeTotals, balanceAt, pctChange,
     BULAN_PANJANG, terbilang, tanggalPanjang, docNumber, nextSeq, invoiceTotals, fmtNum, parseDec,
     BULAN, PRESETS, uid, isoDate, monthKey, fmtRp, parseNum, live, mergeRecords,
-    makeTermLabels, scheduleAmounts, paidFor, projectSummary, piutangList,
+    makeTermLabels, scheduleAmounts, paidFor, projectSummary, addTotal, piutangList,
     balances, usahaTxs, monthTotals, monthlySeries,
   };
 });
