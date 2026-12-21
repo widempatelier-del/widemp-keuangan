@@ -219,3 +219,6 @@ body.typing #kfab,body.typing .fab{opacity:0!important;pointer-events:none!impor
 .irow-g .irow-p{grid-column:1/-1}
 @media (min-width:640px){.irow-g{grid-template-columns:.8fr .7fr 1.6fr}.irow-g .irow-p{grid-column:auto}}
 @media (max-width:900px){#view{padding-bottom:calc(190px + env(safe-area-inset-bottom))}#sheet form,#sheet .sbody{padding-bottom:calc(40px + env(safe-area-inset-bottom))}}
+/* halaman gaji tukang (iframe): tombol + tidak menutupi tombol Simpan, tinggi pas di atas menu bawah */
+body:has(#gajiFrame) #kfab{display:none!important}
+@media (max-width:900px){#gajiFrame{height:calc(100dvh - 200px - env(safe-area-inset-bottom))!important;min-height:440px!important}}

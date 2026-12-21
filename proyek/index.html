@@ -194,6 +194,9 @@ td.num,th.num{text-align:right;white-space:nowrap}
   #view>.card:not(.rep){display:none}
 }
 .st-qn[data-qe]{cursor:pointer;border-radius:8px}.st-qn[data-qe]:hover b{text-decoration:underline}.st-qn[data-qe] b{font-weight:600}output[data-qo]{cursor:pointer;text-decoration:underline dotted}@media(max-width:760px){.hide-m{display:none}}
+body:has(.ov) #sfab{opacity:0!important;pointer-events:none!important}
+.gtool{grid-template-columns:auto auto 1fr auto;align-items:end}
+@media(max-width:700px){.gtool{grid-template-columns:1fr 1fr!important}.gtool>.chips,.gtool>#gCrew{grid-column:1/-1}.gtool>#gCrew{justify-self:start}}
 </style>
 <link rel="stylesheet" href="../theme.css">
 <style id="pryv2">
@@ -2166,7 +2169,7 @@ function gKas(){
 function gAbsen(p){
   if(!UI.gFrom){UI.gFrom=monday(today());UI.gTo=today()}
   const ds=dates(UI.gFrom,UI.gTo),cw=crew(p),ot=UI.gMode==='ot';
-  let h='<div class="card"><div class="tmgrid" style="grid-template-columns:auto auto 1fr auto;align-items:end"><label class="fld" style="margin:0"><span>Dari</span><input type="date" id="gF" value="'+UI.gFrom+'"></label><label class="fld" style="margin:0"><span>Sampai</span><input type="date" id="gT" value="'+UI.gTo+'"></label><div class="chips"><span class="chip'+(!ot?' on':'')+'" data-gm="hadir">✓ Kehadiran</span><span class="chip'+(ot?' on':'')+'" data-gm="ot">⏱ Lembur</span></div><button class="btn" id="gCrew">+ Tukang ke proyek ini</button></div>'+
+  let h='<div class="card"><div class="tmgrid gtool"><label class="fld" style="margin:0"><span>Dari</span><input type="date" id="gF" value="'+UI.gFrom+'"></label><label class="fld" style="margin:0"><span>Sampai</span><input type="date" id="gT" value="'+UI.gTo+'"></label><div class="chips"><span class="chip'+(!ot?' on':'')+'" data-gm="hadir">✓ Kehadiran</span><span class="chip'+(ot?' on':'')+'" data-gm="ot">⏱ Lembur</span></div><button class="btn" id="gCrew">+ Tukang ke proyek ini</button></div>'+
     '<p class="small mut" style="margin:8px 0 0">'+(ot?'Mode lembur: ketuk kotak untuk mengisi jam lembur.':'Ketuk kotak: kosong → <b style="color:var(--ok)">H</b> hadir → <b style="color:var(--warn)">½</b> setengah hari → <b>A</b> absen → kosong. Ketuk tanggal di atas untuk menandai semua tukang hadir.')+'</p></div>';
   if(!cw.length)return h+'<div class="card empty">Belum ada tukang di proyek ini. Ketuk “+ Tukang ke proyek ini”.</div>';
   h+='<div class="card tw" style="padding:8px"><table class="small" style="min-width:'+(160+ds.length*44)+'px"><tr><th style="position:sticky;left:0;background:#fff;z-index:1">Tukang</th>'+ds.map(d=>{const x=new Date(d+'T00:00');return '<th class="num" style="text-align:center;cursor:pointer;'+(x.getDay()===0?'color:var(--bad)':'')+'" data-dcol="'+d+'" title="Tandai semua hadir">'+HARI[x.getDay()]+'<br>'+x.getDate()+'/'+(x.getMonth()+1)+'</th>'}).join('')+'<th class="num">Hari</th><th class="num">Lembur</th><th class="num">Belum dibayar</th></tr>';
