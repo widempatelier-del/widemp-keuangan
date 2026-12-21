@@ -218,15 +218,15 @@
     if (R) {
       const need = 60 + (R.rows.length + 4) * 17;
       if (y + need > PH - 60) { footer(); d.addPage(); y = 50; }
-      label(d, 'Rekap pembayaran kontrak', X0, y); y += 8;
-      const st = { paid: ['Sudah diterima', '#4f6a33'], part: ['Diterima sebagian', '#9b6a2c'], now: ['Ditagihkan di invoice ini', COL.dark], open: ['Belum ditagih', COL.gray] };
+      label(d, R.stmt ? 'Rekap tagihan proyek' : 'Rekap pembayaran kontrak', X0, y); y += 8;
+      const st = { paid: ['Sudah diterima', '#4f6a33'], part: ['Diterima sebagian', '#9b6a2c'], now: ['Ditagihkan di invoice ini', COL.dark], open: ['Belum ditagih', COL.gray], billed: ['Sudah ditagih, belum dibayar', '#9b6a2c'], prev: ['Invoice sebelumnya', COL.gray] };
       const row = (a, b, c, o = {}) => { if (o.fill) d.rect(X0, y, X1 - X0, 17, o.fill); d.text(a, X0 + 6, y + 11.5, { size: 8.5, font: o.b ? 'B' : 'R', color: o.color || COL.text }); if (b) d.text(b, 400, y + 11.5, { size: 8, color: o.sc || COL.gray, align: 'right', font: o.b ? 'B' : 'R' }); d.text(c, X1 - 4, y + 11.5, { size: 8.5, align: 'right', font: o.b ? 'B' : 'R', color: o.color || COL.text }); y += 17; d.line(X0, y, X1, y, COL.line, 0.5); };
-      row('Nilai kontrak' + (R.addenda ? ' (termasuk addendum ' + (R.addenda > 0 ? '+' : '−') + rp(Math.abs(R.addenda)) + ')' : ''), '', rp(R.contract), { b: true, fill: COL.cream });
+      if (R.stmt) row('Total tagihan proyek s/d invoice ini', '', rp(R.contract), { b: true, fill: COL.cream }); else row('Nilai kontrak' + (R.addenda ? ' (termasuk addendum ' + (R.addenda > 0 ? '+' : '−') + rp(Math.abs(R.addenda)) + ')' : ''), '', rp(R.contract), { b: true, fill: COL.cream });
       R.rows.forEach((t) => { const s2 = st[t.status]; row(t.label, s2[0] + (t.status === 'part' ? ' ' + rp(t.paid) : ''), rp(t.amount), { sc: s2[1], b: t.status === 'now', color: t.status === 'now' ? COL.dark : COL.text }); });
       y += 4;
-      row('Total sudah diterima', '', rp(R.received), { fill: COL.cream });
+      if (!R.stmt) row('Total sudah diterima', '', rp(R.received), { fill: COL.cream });
       row('Total ditagihkan (invoice ini)', '', rp(R.billed), { b: true, fill: COL.cream, color: COL.dark });
-      row('Sisa nilai kontrak setelah invoice ini', '', rp(R.after), { fill: COL.cream });
+      if (!R.stmt) row('Sisa nilai kontrak setelah invoice ini', '', rp(R.after), { fill: COL.cream });
       y += 22;
     } else y += 10;
     { const npay = [biz.bank, biz.accName, biz.accNo].filter(Boolean).length, need = 50 + 38 + npay * 20 + (inv.notes ? 24 + 11 * String(inv.notes).split('\n').length + 10 : 0) + 150;

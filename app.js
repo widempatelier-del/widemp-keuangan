@@ -1695,14 +1695,24 @@
   const pdfName = (r) => `${r.type === 'invoice' ? 'Invoice' : 'Kwitansi'}_${r.number.replace(/[\\/:*?"<>|]+/g, '-')}_${(r.type === 'invoice' ? r.billTo : r.from || '').replace(/[^\w\s.-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40)}.pdf`;
   // rekap pembayaran kontrak untuk invoice termin: sudah diterima, termin yang ditagih, sisa
   function invRecap(r) {
-    const p = r.projectId && byId(r.projectId); if (!p || p.model === 'costfee' || !(r.termId || (r.termIds || []).length)) return null;
-    const ids = new Set((r.termIds && r.termIds.length ? r.termIds : [r.termId]).filter(Boolean));
-    const txs = of('tx').filter((t) => !(t.date > (r.date || '9999')) || !ids.has(t.termId)), s = C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), txs);
-    const T = C.invoiceTotals(r), net = T.subtotal - T.discount;
-    const rows = s.sched.map((t) => ({ label: t.label + (t.fixed != null && t.fixed !== '' ? '' : ' (' + C.fmtNum(t.percent) + '%)'), amount: t.amount, paid: t.paid,
-      status: ids.has(t.id) ? 'now' : t.paid >= t.amount && t.amount > 0 ? 'paid' : t.paid > 0 ? 'part' : 'open' }));
-    const recv = s.received;
-    return { contract: s.contract, base: s.base, addenda: s.addenda, rows, received: recv, billed: net, total: T.total, after: Math.max(0, s.contract - recv - net) };
+    const p = r.projectId && byId(r.projectId); if (!p || p.model === 'costfee') return null;
+    const ids = new Set((r.termIds && r.termIds.length ? r.termIds : [r.termId]).filter(Boolean)), day = r.date || '9999-12-31';
+    // posisi per tanggal invoice: pembayaran sebelum tanggal invoice (pembayaran di hari yang sama untuk termin lain ikut)
+    const txs = of('tx').filter((t) => t.projectId === p.id && (t.date < day || (t.date === day && !ids.has(t.termId))));
+    const terms = of('term').filter((t) => t.projectId === p.id), T = C.invoiceTotals(r), net = T.subtotal - T.discount;
+    if (ids.size && terms.length) {
+      const s = C.projectSummary(p, terms, txs);
+      const rows = s.sched.map((t) => ({ label: t.label + (t.fixed != null && t.fixed !== '' ? '' : ' (' + C.fmtNum(t.percent) + '%)'), amount: t.amount, paid: t.paid,
+        status: ids.has(t.id) ? 'now' : t.paid >= t.amount && t.amount > 0 ? 'paid' : t.paid > 0 ? 'part' : (termInvoice(t.id) && termInvoice(t.id).date <= day) ? 'billed' : 'open' }));
+      return { contract: s.contract, base: s.base, addenda: s.addenda, rows, received: s.received, billed: net, total: T.total, after: Math.max(0, s.contract - s.received - net) };
+    }
+    // proyek tanpa termin (mis. tagihan per jam / per kunjungan): rekap tagihan proyek
+    const prev = of('invoice').filter((x) => x.projectId === p.id && x.id !== r.id && ((x.date || '') < day || ((x.date || '') === day && (x.seq || 0) < (r.seq || 0))))
+      .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.seq || 0) - (b.seq || 0));
+    const nv = (x) => { const t = C.invoiceTotals(x); return t.subtotal - t.discount; };
+    const prevTot = prev.reduce((a, x) => a + nv(x), 0), recv = txs.filter((t) => t.kind === 'in').reduce((a, t) => a + (Number(t.amount) || 0), 0);
+    const rows = prev.map((x) => ({ label: x.number + ' · ' + fmtDate(x.date), amount: nv(x), status: 'prev' })).concat([{ label: r.number + ' (invoice ini)', amount: net, status: 'now' }]);
+    return { stmt: true, contract: prevTot + net, rows, received: recv, billed: net, total: T.total, prevOpen: Math.max(0, prevTot - recv), after: Math.max(0, prevTot + net - recv) };
   }
   const makePdf = (r) => (r.type === 'invoice' ? window.WidempPDF.invoice(Object.assign({}, r, { recap: invRecap(r) }), bizInfo(), PDFF) : window.WidempPDF.receipt(r, bizInfo(), PDFF));
   async function pdfAction(a, r, btn) {
