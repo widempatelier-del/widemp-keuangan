@@ -1432,15 +1432,17 @@
     <button class="fab" data-act="${k === 'invoice' ? 'new-invoice' : 'new-receipt'}" aria-label="Dokumen baru">+</button>`;
   }
 
+  // sembunyikan tombol + mengambang saat mengetik supaya tidak menutupi kolom di sisi kanan
+  document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input,textarea,select,[contenteditable]')) { clearTimeout(window.__kbT); document.body.classList.add('typing'); } });
+  document.addEventListener('focusout', () => { clearTimeout(window.__kbT); window.__kbT = setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches('input,textarea,select,[contenteditable]')) document.body.classList.remove('typing'); }, 250); });
   function itemRow(it = {}) {
     return `<div class="itemrow card" style="padding:10px;margin-bottom:8px">
-      <label style="margin-top:0">Uraian</label><input name="i_desc" value="${esc(it.desc || '')}" placeholder="mis. Design Arsitektural / DED / RAB (m²)">
+      <div style="display:flex;align-items:center;gap:8px"><label style="margin:0;flex:1">Uraian</label><button class="btn sm danger" type="button" data-act="rm-item" aria-label="Hapus item" style="padding:4px 10px">✕ Hapus</button></div><input name="i_desc" value="${esc(it.desc || '')}" placeholder="mis. Design Arsitektural / DED / RAB (m²)">
       <label>Rincian (satu per baris, opsional)</label><textarea name="i_det" rows="2" placeholder="Modeling 2D&#10;Modeling 3D">${esc(it.details || '')}</textarea>
-      <div style="display:grid;grid-template-columns:1fr .8fr 1.6fr auto;gap:6px;align-items:end">
+      <div class="irow-g">
         <div><label>Qty</label><input name="i_qty" inputmode="decimal" value="${esc(it.qty != null ? C.fmtNum(it.qty) : '1')}"></div>
         <div><label>Satuan</label><input name="i_unit" value="${esc(it.unit || '')}" placeholder="m²"></div>
-        <div><label>Harga satuan (Rp)</label><input name="i_price" class="money" inputmode="numeric" value="${fmtMoneyInput(it.price)}"></div>
-        <button class="btn sm danger" type="button" data-act="rm-item" style="margin-bottom:4px">✕</button></div></div>`;
+        <div class="irow-p"><label>Harga satuan (Rp)</label><input name="i_price" class="money" inputmode="numeric" value="${fmtMoneyInput(it.price)}"></div></div></div>`;
   }
   function readItems(f) {
     return [...f.querySelectorAll('.itemrow')].map((r) => ({

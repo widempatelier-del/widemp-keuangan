@@ -212,3 +212,10 @@ table.rg.rap .rapin{text-align:right;min-width:120px;height:30px;background:var(
 .rg-fx{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:6px 10px;margin:6px 0;border-radius:8px;background:var(--wd-card,#fffdf9);border:1px solid var(--wd-line,#e8e0d6);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-x:auto;white-space:nowrap}
 .rg-fx b{color:#5f7a45;font-style:italic}
 .rg-tip code{background:rgba(122,82,54,.08);padding:0 4px;border-radius:4px;font-size:12px}
+/* input HP: area kanan bebas dari tombol mengambang */
+body.typing #kfab,body.typing .fab{opacity:0!important;pointer-events:none!important;transform:scale(.6)}
+#kfab,.fab{transition:opacity .15s,transform .15s}
+.irow-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+.irow-g .irow-p{grid-column:1/-1}
+@media (min-width:640px){.irow-g{grid-template-columns:.8fr .7fr 1.6fr}.irow-g .irow-p{grid-column:auto}}
+@media (max-width:900px){#view{padding-bottom:calc(190px + env(safe-area-inset-bottom))}#sheet form,#sheet .sbody{padding-bottom:calc(40px + env(safe-area-inset-bottom))}}
