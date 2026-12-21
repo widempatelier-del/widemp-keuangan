@@ -1365,6 +1365,8 @@
     const t = e.target;
     if (window.Studio && window.Studio.change(e)) return;
     if (window.CostFee && window.CostFee.change(e)) return;
+    if (e.target.form && e.target.form.dataset.form === 'invoice' && !e.target.form.dataset.id && (e.target.name === 'termId' || e.target.name === 'xterm')) {
+      const f = e.target.form; if (e.target.name === 'termId') $('#invMulti').innerHTML = invMultiHtml({ projectId: f.projectId.value, termId: f.termId.value }); if (f.termId.value) invTermItems(f); return; }
     if (e.target.name === 'kind' && e.target.form && e.target.form.dataset.form === 'addendum') { const k = e.target.value === 'kurang'; e.target.form.querySelectorAll('.add-t').forEach((x) => { x.hidden = k; }); e.target.form.querySelectorAll('.add-k').forEach((x) => { x.hidden = !k; }); const mk = e.target.form.querySelector('[name=mkInv]'); if (mk) mk.closest('label').hidden = k; return; }
     if (t.id === 'fPeriod') { ui.period = t.value; try { localStorage.setItem('wk_period', t.value); } catch (err) { /* abaikan */ } render(); }
     else if (t.classList && t.classList.contains('sal-n') && t.form) salRefresh(t.form);
@@ -1396,7 +1398,7 @@
   window.addEventListener('popstate', (e) => { const st = e.state || {}; ui.pid = st.pid || null; ui.qid = st.qid || null; ui.rid = st.rid || null; closeSheet(); render(); });
 
   /* ---------------- Invoice & kwitansi ---------------- */
-  const termInvoice = (termId) => of('invoice').find((i) => i.termId === termId);
+  const termInvoice = (termId) => of('invoice').find((i) => i.termId === termId || (i.termIds || []).includes(termId));
   const txReceipt = (txId) => of('receipt').find((r) => r.txId === txId);
   const clientLine = (p) => (p.client || '') + (p.attn ? ` (${p.attn.replace(/\s*\(.*\)$/, '')})` : '');
   const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + (Number(n) || 0)); return C.isoDate(d); };
@@ -1465,6 +1467,7 @@
       <div class="cols"><div><label>Tanggal</label><input type="date" name="date" required value="${esc(d.date)}"></div><div><label>Jatuh tempo</label><input type="date" name="dueDate" value="${esc(d.dueDate || '')}"></div></div>
       <label>Proyek</label><select name="projectId"><option value="">— tanpa proyek —</option>${projects.map((p) => opt(p.id, p.name, p.id === d.projectId)).join('')}</select>
       <label>Untuk termin</label><select name="termId"><option value="">— tidak terkait termin —</option>${terms.map((t) => opt(t.id, `${t.label} (${t.percent}%)`, t.id === d.termId)).join('')}</select>
+      <div id="invMulti">${invMultiHtml(d)}</div>
       <label>Ditagihkan kepada (Bill to)</label><input name="billTo" required value="${esc(d.billTo || '')}">
       <label>Kontak / PIC</label><input name="attn" value="${esc(d.attn || '')}">
       <label>Alamat</label><input name="address" value="${esc(d.address || '')}">
@@ -1477,9 +1480,27 @@
       ${foot()}</form>`);
     updInvTotal();
   }
+  // tagih beberapa termin sekaligus dalam satu invoice
+  function invMultiHtml(d) {
+    if (!d.projectId || !d.termId) return '';
+    const p = byId(d.projectId); if (!p || p.model === 'costfee') return '';
+    const sched = C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), of('tx')).sched, sel = new Set(d.termIds && d.termIds.length ? d.termIds : [d.termId]);
+    const opts = sched.filter((t) => t.id !== d.termId && t.remaining > 0 && (!termInvoice(t.id) || sel.has(t.id)));
+    return opts.length ? `<div class="card" style="padding:10px;margin-top:8px"><div class="s muted" style="margin-bottom:4px">Tagih sekaligus termin lain dalam invoice ini:</div>${opts.map((t) => `<label class="chk" style="margin-top:4px"><input type="checkbox" name="xterm" value="${t.id}" ${sel.has(t.id) ? 'checked' : ''}> ${esc(t.label)}${t.fixed != null && t.fixed !== '' ? '' : ' (' + C.fmtNum(t.percent) + '%)'} · ${rp(t.remaining)}</label>`).join('')}</div>` : '';
+  }
+  function invTermItems(f) {
+    const p = byId(f.projectId.value); if (!p) return;
+    const ids = [f.termId.value].concat([...f.querySelectorAll('[name=xterm]:checked')].map((x) => x.value)).filter(Boolean);
+    const sched = C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), of('tx')).sched;
+    const items = ids.map((id) => { const t = sched.find((x) => x.id === id); if (!t) return null; const ad = t.addendumId && (p.addenda || []).find((x) => x.id === t.addendumId);
+      if (ad && (ad.items || []).length) return ad.items.map((i) => ({ desc: i.desc, details: i.details, qty: i.qty, unit: i.unit, price: i.price }));
+      return [{ desc: t.fixed != null && t.fixed !== '' ? `${t.label} – ${p.name}` : `${t.label} (${C.fmtNum(t.percent)}%) – ${p.name}`, qty: 1, unit: 'ls', price: t.remaining || t.amount }]; }).filter(Boolean).flat();
+    if (items.length) { $('#items').innerHTML = items.map(itemRow).join(''); updInvTotal(); }
+  }
   function invFillProject(f) {
     const p = byId(f.projectId.value);
     const terms = p ? C.scheduleAmounts(p, of('term').filter((t) => t.projectId === p.id)) : [];
+    const mm = $('#invMulti'); if (mm) mm.innerHTML = '';
     f.termId.innerHTML = '<option value="">— tidak terkait termin —</option>' + terms.map((t) => opt(t.id, `${t.label} (${t.percent}%)`)).join('');
     if (p) { f.billTo.value = p.client || ''; f.attn.value = p.attn || ''; f.address.value = p.address || ''; f.projectLabel.value = p.name; }
   }
@@ -1491,11 +1512,12 @@
     if (dup && !confirm(`Nomor ${d.number} sudah dipakai. Tetap simpan?`)) return null;
     const rec = await save('invoice', Object.assign({}, old, {
       id, number: d.number.trim(), seq: old ? old.seq : Number(f.dataset.seq) || 1, date: d.date, dueDate: d.dueDate, projectId: d.projectId, termId: d.projectId ? d.termId : '',
+      termIds: d.projectId && d.termId ? [d.termId].concat([...f.querySelectorAll('[name=xterm]:checked')].map((x) => x.value)) : [],
       billTo: d.billTo.trim(), attn: d.attn.trim(), address: d.address.trim(), projectLabel: d.projectLabel.trim(),
       items, discount: C.parseNum(d.discount), taxPct: C.parseDec(d.taxPct), notes: d.notes.trim(),
     }));
-    if (rec.termId) {
-      const t = byId(rec.termId);
+    for (const tid of (rec.termIds && rec.termIds.length ? rec.termIds : [rec.termId]).filter(Boolean)) {
+      const t = byId(tid);
       if (t) await save('term', Object.assign({}, t, { billed: true, billedDate: t.billedDate || rec.date, dueDate: rec.dueDate || t.dueDate }));
     }
     return rec;
@@ -1671,7 +1693,18 @@
     } finally { el.disabled = false; el.textContent = label; }
   }
   const pdfName = (r) => `${r.type === 'invoice' ? 'Invoice' : 'Kwitansi'}_${r.number.replace(/[\\/:*?"<>|]+/g, '-')}_${(r.type === 'invoice' ? r.billTo : r.from || '').replace(/[^\w\s.-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40)}.pdf`;
-  const makePdf = (r) => (r.type === 'invoice' ? window.WidempPDF.invoice(r, bizInfo(), PDFF) : window.WidempPDF.receipt(r, bizInfo(), PDFF));
+  // rekap pembayaran kontrak untuk invoice termin: sudah diterima, termin yang ditagih, sisa
+  function invRecap(r) {
+    const p = r.projectId && byId(r.projectId); if (!p || p.model === 'costfee' || !(r.termId || (r.termIds || []).length)) return null;
+    const ids = new Set((r.termIds && r.termIds.length ? r.termIds : [r.termId]).filter(Boolean));
+    const txs = of('tx').filter((t) => !(t.date > (r.date || '9999')) || !ids.has(t.termId)), s = C.projectSummary(p, of('term').filter((t) => t.projectId === p.id), txs);
+    const T = C.invoiceTotals(r), net = T.subtotal - T.discount;
+    const rows = s.sched.map((t) => ({ label: t.label + (t.fixed != null && t.fixed !== '' ? '' : ' (' + C.fmtNum(t.percent) + '%)'), amount: t.amount, paid: t.paid,
+      status: ids.has(t.id) ? 'now' : t.paid >= t.amount && t.amount > 0 ? 'paid' : t.paid > 0 ? 'part' : 'open' }));
+    const recv = s.received;
+    return { contract: s.contract, base: s.base, addenda: s.addenda, rows, received: recv, billed: net, total: T.total, after: Math.max(0, s.contract - recv - net) };
+  }
+  const makePdf = (r) => (r.type === 'invoice' ? window.WidempPDF.invoice(Object.assign({}, r, { recap: invRecap(r) }), bizInfo(), PDFF) : window.WidempPDF.receipt(r, bizInfo(), PDFF));
   async function pdfAction(a, r, btn) {
     const label = btn.textContent; btn.disabled = true; btn.textContent = 'Menyiapkan…';
     try {

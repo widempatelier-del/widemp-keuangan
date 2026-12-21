@@ -212,7 +212,25 @@
     d.rect(TX, y, X1 - TX, 23, COL.dark); d.line(TX, y + 23, X1, y + 23, COL.tan, 1.4);
     d.text('TOTAL DUE', 455, y + 15, { font: 'B', size: 8.5, color: COL.white, align: 'right', spacing: 0.3 });
     d.text(rp(T.total), X1 - 2, y + 15, { font: 'B', size: 9, color: COL.white, align: 'right' });
-    y += 50;
+    y += 40;
+    // rekap pembayaran kontrak (invoice termin)
+    const R = inv.recap;
+    if (R) {
+      const need = 60 + (R.rows.length + 4) * 17;
+      if (y + need > PH - 60) { footer(); d.addPage(); y = 50; }
+      label(d, 'Rekap pembayaran kontrak', X0, y); y += 8;
+      const st = { paid: ['Sudah diterima', '#4f6a33'], part: ['Diterima sebagian', '#9b6a2c'], now: ['Ditagihkan di invoice ini', COL.dark], open: ['Belum ditagih', COL.gray] };
+      const row = (a, b, c, o = {}) => { if (o.fill) d.rect(X0, y, X1 - X0, 17, o.fill); d.text(a, X0 + 6, y + 11.5, { size: 8.5, font: o.b ? 'B' : 'R', color: o.color || COL.text }); if (b) d.text(b, 400, y + 11.5, { size: 8, color: o.sc || COL.gray, align: 'right', font: o.b ? 'B' : 'R' }); d.text(c, X1 - 4, y + 11.5, { size: 8.5, align: 'right', font: o.b ? 'B' : 'R', color: o.color || COL.text }); y += 17; d.line(X0, y, X1, y, COL.line, 0.5); };
+      row('Nilai kontrak' + (R.addenda ? ' (termasuk addendum ' + (R.addenda > 0 ? '+' : '−') + rp(Math.abs(R.addenda)) + ')' : ''), '', rp(R.contract), { b: true, fill: COL.cream });
+      R.rows.forEach((t) => { const s2 = st[t.status]; row(t.label, s2[0] + (t.status === 'part' ? ' ' + rp(t.paid) : ''), rp(t.amount), { sc: s2[1], b: t.status === 'now', color: t.status === 'now' ? COL.dark : COL.text }); });
+      y += 4;
+      row('Total sudah diterima', '', rp(R.received), { fill: COL.cream });
+      row('Total ditagihkan (invoice ini)', '', rp(R.billed), { b: true, fill: COL.cream, color: COL.dark });
+      row('Sisa nilai kontrak setelah invoice ini', '', rp(R.after), { fill: COL.cream });
+      y += 22;
+    } else y += 10;
+    { const npay = [biz.bank, biz.accName, biz.accNo].filter(Boolean).length, need = 50 + 38 + npay * 20 + (inv.notes ? 24 + 11 * String(inv.notes).split('\n').length + 10 : 0) + 150;
+      if (y + need > PH - 30) { footer(); d.addPage(); y = 50; } }
     // terbilang
     label(d, 'Amount in words', X0, y); y += 18;
     y += d.lines(F.terbilang(T.total), X0, y, X1 - X0, { font: 'I', size: 9.5, color: COL.dark });
