@@ -813,7 +813,7 @@
             ${t.remaining > 0 && !termInvoice(t.id) ? `<button class="btn sm" data-act="bill-term" data-id="${t.id}">${t.billed ? 'Batal tandai ditagih' : 'Tandai ditagih'}</button>` : ''}
           </div></div><div class="amt ${t.remaining ? '' : 'in'}">${rp(t.remaining ? t.remaining : t.amount)}</div></div>`).join('') : '<div class="empty">Belum ada termin.</div>'}
       ${s.sched.length && Math.abs(pctSum - 100) > 0.01 ? `<div class="note">Total persen termin ${C.fmtNum(pctSum)}%, belum 100%.</div>` : ''}
-      <div class="actions"><button class="btn sm" data-act="edit-terms" data-id="${p.id}">Atur termin</button><button class="btn sm" data-act="new-invoice" data-project="${p.id}">Invoice nilai penuh</button></div>
+      <div class="actions"><button class="btn sm" data-act="edit-terms" data-id="${p.id}">Atur termin</button><button class="btn sm" data-act="new-invoice" data-project="${p.id}">Invoice nilai penuh</button>${of('invoice').some((x) => x.projectId === p.id) ? `<button class="btn sm" data-act="zip-docs" data-k="invoice" data-project="${p.id}">⤓ Semua invoice proyek (ZIP)</button>` : ''}</div>
     </div>
     <h2>Transaksi proyek</h2>
     <div class="card">${ptx.length ? ptx.map(txRow).join('') : '<div class="empty">Belum ada transaksi.</div>'}
@@ -1255,6 +1255,19 @@
       }
       case 'edit-terms': termsForm(byId(id)); break;
       case 'add-new': addendumForm(byId(id)); break;
+      case 'zip-docs': {
+        const k = el.dataset.k || 'invoice', pid = el.dataset.project, list = of(k).filter((x) => !pid || x.projectId === pid).sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.seq || 0) - (b.seq || 0));
+        if (!list.length || !window.ZipStore) break;
+        const lab = el.textContent; el.disabled = true;
+        try {
+          const files = []; let n = 0;
+          for (const r of list) { el.textContent = `Menyiapkan ${++n}/${list.length}…`; const b = await makePdf(r); files.push([String(r.number || r.id).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', new Uint8Array(await b.arrayBuffer())]); }
+          const z = new Blob([window.ZipStore(files)], { type: 'application/zip' }), p = pid && byId(pid), name = `${k === 'invoice' ? 'Invoice' : 'Kwitansi'}_${p ? slug(p.name) : 'Semua'}_${C.isoDate()}.zip`;
+          const u = URL.createObjectURL(z), l = document.createElement('a'); l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+          toast(files.length + ' PDF diunduh (ZIP)');
+        } catch (e2) { console.error(e2); toast('Gagal: ' + e2.message); }
+        el.disabled = false; el.textContent = lab; break;
+      }
       case 'add-sec': { const h = document.getElementById('addSec'); if (h) h.scrollIntoView({ behavior: 'smooth' }); break; }
       case 'add-pdf': { const p = byId(id); el.disabled = true; try { const blob = await addendumPdf(p, el.dataset.k), a2 = p.addenda.find((x) => x.id === el.dataset.k), name = `Addendum_${a2.no}_${slug(p.name)}.pdf`, f = new File([blob], name, { type: 'application/pdf' });
         if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ files: [f], title: name }); } catch (e2) {} }
@@ -1408,6 +1421,7 @@
     const k = ui.docKind;
     const list = of(k).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.seq || 0) - (a.seq || 0));
     return `<h2>Invoice &amp; kwitansi</h2>
+    ${list.length ? `<div class="actions" style="margin-top:0"><button class="btn sm" data-act="zip-docs" data-k="${k}">⤓ Unduh semua ${k === 'invoice' ? 'invoice' : 'kwitansi'} (${list.length} PDF, ZIP)</button></div>` : ''}
     <div class="seg" style="margin-bottom:12px"><button data-act="doc-kind" data-k="invoice" class="${k === 'invoice' ? 'on in' : ''}">Invoice</button><button data-act="doc-kind" data-k="receipt" class="${k === 'receipt' ? 'on in' : ''}">Kwitansi</button></div>
     <div class="card">${list.length ? list.map((d) => {
       const amt = d.type === 'invoice' ? C.invoiceTotals(d).total : d.amount;
