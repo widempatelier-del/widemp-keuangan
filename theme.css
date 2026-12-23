@@ -20,11 +20,11 @@ html{background:var(--wd-bg)}
 body{background:radial-gradient(1200px 600px at 85% -10%,var(--wd-bg2),transparent 60%),var(--wd-bg)!important;background-attachment:fixed!important}
 
 /* ---------- animasi ---------- */
-@keyframes wdIn{from{opacity:0;filter:blur(10px);transform:translateY(10px) scale(.985)}to{opacity:1;filter:none;transform:none}}
+@keyframes wdIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes wdPop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 @keyframes wdSheen{0%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(220%) skewX(-20deg)}}
 @keyframes wdGlow{0%,100%{opacity:.55}50%{opacity:.9}}
-.wd-in{animation:wdIn .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*55ms)}
+.wd-in{animation:wdIn .22s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*24ms)}
 @media (prefers-reduced-motion:reduce){.wd-in{animation:none}}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 
@@ -67,8 +67,10 @@ html[data-theme=dark] .app-keu .brand img{filter:invert(1) brightness(1.6)}
 .app-keu .seg button{background:transparent;border-radius:99px;color:var(--wd-mut)} .app-keu .seg button.on{background:var(--wd-pill)!important;color:var(--wd-pill-ink)!important}
 .app-keu table.act th{background:rgba(127,127,127,.1);color:var(--wd-ink)} .app-keu table.act td{border-color:var(--wd-line)}
 .app-keu .badge{border-color:var(--wd-line)}
-.app-keu dialog.sheet{background:var(--wd-bg);color:var(--wd-ink);border-radius:26px 26px 0 0;box-shadow:0 -20px 60px -20px rgba(0,0,0,.4)}
-.app-keu dialog.sheet[open]{animation:wdIn .35s cubic-bezier(.2,.7,.2,1)}
+.app-keu dialog.sheet{background:var(--wd-bg);color:var(--wd-ink);border-radius:24px 24px 0 0;box-shadow:0 -20px 60px -20px rgba(0,0,0,.4);overflow:hidden}
+@media (min-width:760px){.app-keu dialog.sheet{border-radius:20px;box-shadow:0 24px 64px -20px rgba(0,0,0,.45)}}
+.app-keu dialog.sheet.wide{width:min(1040px,96vw)}
+.app-keu dialog.sheet[open]{animation:wdPop .2s cubic-bezier(.2,.7,.2,1)}
 .app-keu dialog.sheet::backdrop{background:rgba(0,0,0,.35);backdrop-filter:blur(4px)}
 .app-keu .toast{background:var(--wd-pill);color:var(--wd-pill-ink);box-shadow:var(--wd-shadow)}
 .app-keu .bar{background:rgba(127,127,127,.15)} .app-keu .bar>i{background:linear-gradient(90deg,var(--wd-or1),var(--wd-or2))}

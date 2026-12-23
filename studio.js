@@ -67,7 +67,7 @@
         : '<div class="empty">Belum ada RAB.<br>Ketuk + untuk menyusun RAB pertama.</div>'}</div>
       <button class="fab" data-act="s-new-r" aria-label="RAB baru">+</button>`;
     }
-    return `<h2>Penawaran &amp; RAB</h2>
+    return `<div class="kcrumb" style="margin-top:8px">Keuangan <span>/</span> Penawaran &amp; RAB</div><h2>Penawaran &amp; RAB</h2>
       <div class="seg" style="margin-bottom:12px"><button data-act="s-qkind" data-k="quote" class="${k === 'quote' ? 'on in' : ''}">Penawaran</button><button data-act="s-qkind" data-k="rab" class="${k === 'rab' ? 'on in' : ''}">RAB / BOQ</button></div>${body}`;
   }
 
@@ -389,8 +389,8 @@
     const seg = W.ui.dataSeg || 'client';
     const tabs = [['client', 'Klien'], ['price', 'Harga'], ['ahsp', 'Analisa'], ['set', 'Pengaturan']];
     const head = `<div class="seg sm" style="margin-bottom:12px">${tabs.map(([k, l]) => `<button data-act="s-dseg" data-k="${k}" class="${seg === k ? 'on in' : ''}">${l}</button>`).join('')}</div>`;
-    if (seg === 'set') return head + W.vSettings();
-    return `<h2>Database</h2>${head}` + (seg === 'client' ? vClients() : seg === 'price' ? vPrices() : vAhsp());
+    if (seg === 'set') return `<div class="kcrumb" style="margin-top:8px">Keuangan <span>/</span> Pengaturan</div>` + head + W.vSettings();
+    return `<div class="kcrumb" style="margin-top:8px">Keuangan <span>/</span> Data &amp; Pengaturan</div><h2>Database</h2>${head}` + (seg === 'client' ? vClients() : seg === 'price' ? vPrices() : vAhsp());
   }
   function vClients() {
     const q = (W.ui.dq || '').toLowerCase();
@@ -425,7 +425,7 @@
     return `<div class="note" style="margin-top:0">Harga wilayah <b>${esc(cfg().region || cfg().city || 'Cianjur')}</b>${cfg().priceDate ? ' · diperbarui ' + W.fmtDate(cfg().priceDate) : ''}. ${empty ? `<b class="out">${empty} harga belum diisi.</b>` : 'Semua harga sudah terisi.'}</div>
       <div class="filters"><select id="sPk"><option value="">Semua jenis</option>${Object.keys(S.KINDS).map((x) => opt(x, S.KINDS[x], x === k)).join('')}</select><input type="search" id="sDq" placeholder="Cari…" value="${esc(W.ui.dq || '')}"></div>
       ${list.length > 300 ? `<div class="s muted" style="margin:4px 2px">Menampilkan 300 dari ${list.length} harga — ketik di kolom cari untuk menemukan yang lain.</div>` : ''}
-      <div class="card">${list.slice(0, 300).map((p) => `<div class="row click" data-act="s-price" data-id="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${S.KINDS[p.kind] || p.kind} · per ${esc(p.unit)}</div></div>
+      <div class="card">${list.slice(0, 300).map((p) => `<div class="row click" data-act="s-price" data-id="${p.id}"><div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${S.KINDS[p.kind] || p.kind}${p.unit ? ' · per ' + esc(p.unit) : ''}</div></div>
         <div class="amt ${Number(p.price) ? '' : 'out'}">${Number(p.price) ? rp(p.price) : 'belum diisi'}</div></div>`).join('') || '<div class="empty">Tidak ada data.</div>'}</div>
       <div class="actions"><button class="btn sm" data-act="s-price-paste">Tempel dari Excel</button><button class="btn sm" data-act="s-price-csv">Ekspor ke Excel (CSV)</button></div>
       <button class="fab" data-act="s-price" aria-label="Harga baru">+</button>`;
@@ -486,7 +486,7 @@
   const compRow = (x = {}) => `<div class="comprow"><select name="c_price">${priceOptions(x.priceId)}</select><input name="c_coef" inputmode="decimal" placeholder="koef." value="${esc(x.coef != null ? cf4(x.coef) : '')}"><button class="btn sm danger" type="button" data-act="s-comp-rm">✕</button></div>`;
   function priceOptions(sel) {
     const list = W.of('price');
-    return '<option value="">— pilih —</option>' + Object.keys(S.KINDS).map((k) => `<optgroup label="${S.KINDS[k]}">${list.filter((p) => p.kind === k).sort((a, b) => a.name.localeCompare(b.name)).map((p) => opt(p.id, `${p.name} (${p.unit})`, p.id === sel)).join('')}</optgroup>`).join('');
+    return '<option value="">— pilih —</option>' + Object.keys(S.KINDS).map((k) => `<optgroup label="${S.KINDS[k]}">${list.filter((p) => p.kind === k).sort((a, b) => a.name.localeCompare(b.name)).map((p) => opt(p.id, p.unit ? `${p.name} (${p.unit})` : p.name, p.id === sel)).join('')}</optgroup>`).join('');
   }
   function ahspForm(a) {
     const d = a || { group: W.ui.ag || 'bangunan', division: 'Custom', source: 'Sendiri', overhead: 0, comps: [{}, {}] };

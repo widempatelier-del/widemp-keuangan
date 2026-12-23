@@ -25,19 +25,8 @@
   window.addEventListener('storage', (e) => { if (e.key === KEY) apply(pref()); });
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.wd-theme'); if (b) { e.preventDefault(); toggle(e); } });
 
-  /* angka berhitung naik: “Rp12.345.678”, “75%”, “12” */
-  function countUp(el) {
-    if (el.dataset.wdc) return; el.dataset.wdc = '1';
-    const txt = el.textContent; const m = txt.match(/-?[\d.]+(?:,\d+)?/);
-    if (!m) return;
-    const raw = m[0], isDot = /\.\d{3}/.test(raw), val = parseFloat(isDot ? raw.replace(/\./g, '').replace(',', '.') : raw.replace(',', '.'));
-    if (!isFinite(val) || Math.abs(val) < 2) return;
-    const dec = (raw.split(',')[1] || '').length, pre = txt.slice(0, m.index), post = txt.slice(m.index + raw.length);
-    const fmt = (v) => (isDot || Math.abs(val) >= 1000 ? v.toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec).replace('.', ','));
-    const t0 = performance.now(), D = 900;
-    const step = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = pre + fmt(val * e) + post; if (k < 1) requestAnimationFrame(step); else el.textContent = txt; };
-    requestAnimationFrame(step);
-  }
+  /* angka ditampilkan langsung akurat tanpa distorsi roll-up sementara */
+  function countUp() { /* no-op: angka keuangan & progres langsung tampil akurat */ }
   /* animasi masuk saat pindah halaman */
   let lastKey = '';
   function animateView(view) {
@@ -46,8 +35,7 @@
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const blocks = []; const pick = (el) => { if (el.classList.contains('grid') || el.classList.contains('cols') || /^grid|kan/.test(el.className)) [...el.children].forEach((c) => blocks.push(c)); else blocks.push(el); };
     [...view.children].forEach(pick);
-    blocks.slice(0, 24).forEach((el, i) => { el.style.setProperty('--i', i); el.classList.remove('wd-in'); void el.offsetWidth; el.classList.add('wd-in'); });
-    view.querySelectorAll('.kpi .v, .kpi b, .wd-count').forEach(countUp);
+    blocks.slice(0, 10).forEach((el, i) => { el.style.setProperty('--i', i); el.classList.remove('wd-in'); void el.offsetWidth; el.classList.add('wd-in'); });
     view.querySelectorAll('.wd-hero .h-bar i[data-w]').forEach((b) => requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = b.dataset.w; })));
   }
   function watch() {

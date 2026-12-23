@@ -114,7 +114,7 @@ table.act td { padding: 15px 14px; border-bottom: 1px solid var(--line); vertica
 table.act tr.click { cursor: pointer; } table.act tr.click:hover td { background: #efebe4; }
 table.act th:last-child, table.act td:last-child { text-align: right; white-space: nowrap; }
 table.act .muted-s { display: block; font-size: 12px; color: var(--muted); }
-@media (max-width: 899px) { table.act th:nth-child(3), table.act td:nth-child(3) { display: none; } table.act td, table.act th { padding: 11px 8px; font-size: 13px; } }
+@media (max-width: 899px) { table.act:not(.pajak-tbl) th:nth-child(3), table.act:not(.pajak-tbl) td:nth-child(3) { display: none; } table.act td, table.act th { padding: 11px 8px; font-size: 13px; } }
 
 button.btn, .btn {
   font: inherit; font-weight: 600; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
@@ -138,10 +138,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .seg button { flex: 1; border: 0; background: #fff; padding: 10px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
 .seg button.on.in { background: #e6eadc; color: var(--in); } .seg button.on.out { background: #f4e9e2; color: var(--out); }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; } .filters > * { flex: 1 1 130px; width: auto; }
-dialog.sheet { border: 0; padding: 0; width: min(580px, 100vw); max-height: 92vh; border-radius: 16px 16px 0 0; background: var(--bg); color: var(--ink); margin: auto auto 0; }
-@media (min-width: 760px) { dialog.sheet { border-radius: 14px; margin: auto; } }
+dialog.sheet { border: 0; padding: 0; width: min(580px, 100vw); max-height: 92vh; border-radius: 16px 16px 0 0; background: var(--bg); color: var(--ink); margin: auto auto 0; overflow: hidden; }
+@media (min-width: 760px) { dialog.sheet { border-radius: 18px; margin: auto; } }
+dialog.sheet.wide { width: min(1040px, 96vw); }
 dialog.sheet::backdrop { background: rgba(20,18,14,.45); }
-.sheet form { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
+.sheet form { padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto; scrollbar-gutter: stable; }
 .sheet h3 { margin: 0 0 4px; font-size: 17px; }
 .termrow { display: grid; grid-template-columns: 1.4fr .7fr 1fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
 .termrow input { padding: 8px 8px; font-size: 15px; }
@@ -180,4 +181,4 @@ label.chk input { width: auto; }
 
 .applink { font-size: 12px; font-weight: 600; padding: 5px 11px; border: 1px solid var(--line); border-radius: 99px; text-decoration: none; color: inherit; white-space: nowrap; margin-right: 8px; background: #fff; }
 .applink:hover { border-color: var(--ink, #333); }
-.sheet .sbody{padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet .sbody{padding:18px 20px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;scrollbar-gutter:stable}

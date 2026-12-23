@@ -155,8 +155,8 @@
   function view() {
     const projs = cfProjects(), live = projs.filter((p) => p.status !== 'batal');
     const head = `<section class="khead" style="grid-template-columns:1fr auto"><div class="kh-tx"><div class="kcrumb">Keuangan <span>/</span> Cost &amp; Fee</div><h1>Cost &amp; Fee</h1><p>Dana proyek klien dipisah dari management fee Widemp dan operasional kantor.</p></div>
-      <div class="kh-act"><label class="kpill"><select id="cfPer" aria-label="Periode">${[['m', 'Bulan ini'], ['m3', '3 bulan terakhir'], ['y', 'Tahun ini'], ['all', 'Semua waktu']].map(([k, l]) => opt(k, l, (W.ui.cfPer || 'y') === k)).join('')}</select></label>
-      <button class="kpill dark" data-act="cf-rep-all">⤓ Laporan</button><button class="kpill" data-act="cf-newp">＋ Proyek Cost + Fee</button></div></section>`;
+      <div class="kh-act">${live.length ? `<label class="kpill"><select id="cfPer" aria-label="Periode">${[['m', 'Bulan ini'], ['m3', '3 bulan terakhir'], ['y', 'Tahun ini'], ['all', 'Semua waktu']].map(([k, l]) => opt(k, l, (W.ui.cfPer || 'y') === k)).join('')}</select></label>
+      <button class="kpill dark" data-act="cf-rep-all">⤓ Laporan</button><button class="kpill" data-act="cf-newp">＋ Proyek Cost + Fee</button>` : ''}</div></section>`;
     if (!live.length) return head + `<div class="card empty" style="padding:28px">Belum ada proyek dengan model <b>Cost + Fee</b>.<br><br>Buat proyek baru dan pilih model kontrak “Cost + Fee”, atau buka proyek yang ada → <b>Ubah</b> → ganti model kontrak.<div class="actions" style="justify-content:center"><button class="btn primary" data-act="cf-newp">＋ Proyek Cost + Fee</button></div></div>`;
     const T = totals(live);
     const kk = (k, l, v, cls, sub) => `<div class="kk drill" data-act="cf-drill" data-k="${k}"><div><span class="kk-l">${l}</span><b class="hv ${cls || ''}">${rp(v)}</b>${sub ? `<span class="kd mut">${sub}</span>` : ''}</div></div>`;
