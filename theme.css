@@ -131,12 +131,13 @@ html[data-theme=dark] .warnbox{background:rgba(214,160,40,.14);color:#f0c96a}
 html[data-theme=dark] .okbox{background:rgba(34,160,107,.14);color:#7fd6ad}
 html[data-theme=dark] .tag{background:rgba(255,255,255,.08);color:#ccc}
 @media print{html,body{background:#fff!important}.wd-theme{display:none}.wd-in{animation:none!important}}
-/* HP: header tanpa backdrop-filter (supaya menu fixed tetap di bawah), menu bisa digeser */
+/* HP: header tanpa backdrop-filter (supaya menu fixed tetap di bawah), menu rapi 5 tab penuh lebar */
 @media (max-width:899px){
-  .app-keu header.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--wd-bg) 94%,transparent)}
-  .app-keu nav.tabs{overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  .app-keu header.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--wd-bg) 95%,transparent)}
+  .app-keu nav.tabs{overflow-x:visible;justify-content:space-between;height:64px}
   .app-keu nav.tabs::-webkit-scrollbar{display:none}
-  .app-keu nav.tabs button{flex:1 0 54px;min-width:54px;font-size:10px}
+  .app-keu nav.tabs button{flex:1 1 0;min-width:0;font-size:10.5px;gap:3px;padding:4px 2px}
+  .app-keu nav.tabs button:active{transform:scale(.95)}
 }
 /* mode sematan (Gaji di aplikasi Keuangan) */
 html.embed .app-pry .top{position:static;background:transparent;border:0;padding:0 12px;backdrop-filter:none;-webkit-backdrop-filter:none}

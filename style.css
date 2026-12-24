@@ -9,6 +9,7 @@
   --radius: 10px; --nav-h: 62px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+button, a, input, select, textarea, label { touch-action: manipulation; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);

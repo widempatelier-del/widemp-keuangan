@@ -706,20 +706,23 @@
     if (top && !document.getElementById('kbell')) {
       const sb = document.createElement('button'); sb.id = 'ksearch'; sb.className = 'ksearch'; sb.type = 'button'; sb.innerHTML = '<span>⌕</span><em>Cari transaksi, proyek, atau laporan…</em><kbd>Ctrl + K</kbd>'; sb.setAttribute('data-act', 'k-search');
       top.parentElement.insertBefore(sb, top);
+      const sm = document.createElement('button'); sm.id = 'ksearchM'; sm.className = 'kbell ksearch-m'; sm.type = 'button'; sm.setAttribute('data-act', 'k-search'); sm.setAttribute('aria-label', 'Cari'); sm.title = 'Cari'; sm.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+      top.insertBefore(sm, top.firstChild);
       const b = document.createElement('button'); b.id = 'kbell'; b.className = 'kbell'; b.type = 'button'; b.setAttribute('data-act', 'k-bell'); b.setAttribute('aria-label', 'Pemberitahuan'); b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4zM10 20a2 2 0 004 0"/></svg><i></i>';
-      top.insertBefore(b, top.firstChild);
+      top.insertBefore(b, sm.nextSibling);
     }
     const n = notifs().length, bi = document.querySelector('#kbell i'); if (bi) { bi.textContent = n || ''; bi.style.display = n ? '' : 'none'; }
     let f = document.getElementById('kfab');
-    if (!f) { f = document.createElement('div'); f.id = 'kfab'; f.innerHTML = `<div class="kfab-m">${[['new-tx', 'in', '↗', 'Pemasukan'], ['new-tx', 'out', '↓', 'Pengeluaran'], ['daily', '', '☰', 'Catat harian (banyak)'], ['new-invoice', '', '▤', 'Buat Invoice']].map(([a, k, i, l]) => `<button data-act="${a}" ${k ? `data-kind="${k}"` : ''}><span>${i}</span>${l}</button>`).join('')}</div><button class="kfab-b" data-act="k-fab" aria-label="Tambah">＋</button>`; document.body.appendChild(f); f.addEventListener('click', (e) => { if (e.target.closest('.kfab-m button')) setTimeout(() => f.classList.remove('open'), 0); }); }
+    if (!f) { f = document.createElement('div'); f.id = 'kfab'; f.innerHTML = `<div class="kfab-m">${[['new-tx', 'in', '↗', 'Pemasukan'], ['new-tx', 'out', '↓', 'Pengeluaran'], ['daily', '', '☰', 'Catat harian (banyak)'], ['new-invoice', '', '▤', 'Buat Invoice']].map(([a, k, i, l]) => `<button data-act="${a}" ${k ? `data-kind="${k}"` : ''}><span>${i}</span>${l}</button>`).join('')}</div><button class="kfab-b" data-act="k-fab" aria-label="Tambah">＋</button>`; document.body.appendChild(f); f.addEventListener('click', (e) => { if (e.target.closest('.kfab-m button')) setTimeout(() => f.classList.remove('open'), 0); }); document.addEventListener('click', (e) => { if (f.classList.contains('open') && !f.contains(e.target)) f.classList.remove('open'); }); }
     f.classList.remove('open');
     document.body.classList.toggle('hide-amt', hideAmt());
     paintSide();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab || (b.dataset.tab === 'more' && !['dash', 'proj', 'doc', 'cash'].includes(ui.tab))));
   }
   function moreSheet() {
-    const it = [['quote', '✎', 'Penawaran & RAB'], ['gaji', '☺', 'Gaji'], ['pajak', '%', 'Pajak'], ['piutang', '◔', 'Piutang Klien'], ['hutang', '▭', 'Hutang & Cicilan'], ['laporan', '▥', 'Laporan'], ['in', '↗', 'Pemasukan'], ['out', '↓', 'Pengeluaran'], ['data', '⚙', 'Data & Pengaturan']];
+    const it = [['cf', '◈', 'Cost & Fee'], ['quote', '✎', 'Penawaran & RAB'], ['gaji', '☺', 'Gaji'], ['pajak', '%', 'Pajak'], ['piutang', '◔', 'Piutang Klien'], ['hutang', '▭', 'Hutang & Cicilan'], ['laporan', '▥', 'Laporan'], ['in', '↗', 'Pemasukan'], ['out', '↓', 'Pengeluaran'], ['data', '⚙', 'Data & Pengaturan']];
     openSheet(`<div class="sbody"><div style="display:flex;gap:8px;align-items:center">${head('Semua menu')}<span style="flex:1"></span><button class="btn sm" type="button" data-act="close">Tutup</button></div>
+      <button type="button" class="kmore-search" data-act="k-search"><span>⌕</span><span>Cari transaksi, proyek, invoice, klien…</span></button>
       <div class="kmore">${it.map(([k, i, l]) => `<button data-act="k-navc" data-k="${k}"><span>${i}</span>${l}</button>`).join('')}<a href="proyek/"><span>⌂</span>Widemp Studio · Proyek</a></div></div>`);
   }
 
@@ -1065,11 +1068,11 @@
   function dayRow(pre = {}) {
     const kind = pre.kind || 'out', pid = pre.projectId != null ? pre.projectId : lastProj();
     return `<div class="dayrow card" style="padding:10px;margin-bottom:8px">
-      <div style="display:grid;grid-template-columns:1fr 1.6fr auto;gap:6px;align-items:end">
+      <div class="dayrow-top">
         <div><label style="margin-top:0">Jenis</label><select name="d_kind">${opt('out', 'Keluar', kind === 'out')}${opt('in', 'Masuk', kind === 'in')}</select></div>
         <div><label style="margin-top:0">Proyek</label><select name="d_proj"><option value="">— kantor / umum —</option>${of('project').filter((p) => p.status !== 'batal').map((p) => opt(p.id, p.name, p.id === pid)).join('')}</select></div>
-        <button class="btn sm danger" type="button" data-act="rm-dayrow" style="margin-bottom:4px">✕</button></div>
-      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:6px">
+        <button class="btn sm danger dayrow-rm" type="button" data-act="rm-dayrow" aria-label="Hapus baris">✕</button></div>
+      <div class="dayrow-mid">
         <div><label>Kategori</label><select name="d_cat"></select></div>
         <div><label>Jumlah (Rp)</label><input name="d_amt" class="money" inputmode="numeric" value=""></div></div>
       <div class="d_term"><label>Masuk ke termin</label><select name="d_term"></select></div>
