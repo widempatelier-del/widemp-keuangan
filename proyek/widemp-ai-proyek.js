@@ -13,9 +13,45 @@
   const CSTATUS = ['Ide', 'Siap Batching', 'Dijadwalkan', 'Tayang'];
   const SERVICES = ['Desain arsitektur', 'Desain interior', 'Desain + pengawasan', 'Pengawasan', 'Build / interior', 'Produksi furnitur', 'Renovasi', 'Lainnya'];
 
+  function bioUrl() {
+    const base = location.href.split(/[?#]/)[0].replace(/\/proyek\/[^/]*$/, '/');
+    return base + 'bio/';
+  }
+
   function konsultasiUrl() {
     const base = location.href.split(/[?#]/)[0].replace(/\/proyek\/[^/]*$/, '/');
     return base + 'konsultasi/';
+  }
+
+  function quickRepliesList() {
+    const kUrl = konsultasiUrl();
+    const bUrl = bioUrl();
+    return [
+      {
+        cmd: '/brief',
+        title: 'Balasan Pertama & Pra-Kualifikasi',
+        desc: 'Kirim saat calon klien baru chat tanya harga atau konsultasi.',
+        text: 'Halo Kak, terima kasih sudah menghubungi *Widemp Atelier* (Arsitektur, Interior, Design & Build, dan Manajemen Konstruksi).\n\nSupaya kami bisa beri gambaran awal & estimasi yang tepat, silakan isi form brief singkat (±1 menit) di link ini:\n' + kUrl + '\n\nAtau balas langsung 6 info ini ya Kak:\n1. Jenis bangunan (Rumah / Interior / Kafe / Kantor / Ruko)\n2. Lokasi proyek\n3. Perkiraan luas (m²)\n4. Layanan (Desain / Design & Build / Interior / Pengawasan MK)\n5. Rencana mulai\n6. Kisaran budget\n\nTerima kasih!',
+      },
+      {
+        cmd: '/opsi-mk',
+        title: 'Opsi Pengawasan / MK (Penyelamat Leads)',
+        desc: 'Kirim saat klien sudah punya tukang sendiri atau budget bangun ketat.',
+        text: 'Sangat paham Kak, tidak masalah jika pembangunan dikerjakan tukang/pemborong pilihan Kakak sendiri.\n\nAgar hasil tetap rapi sesuai gambar, material tidak meleset, dan biaya tidak membengkak, di *Widemp Atelier* tersedia opsi *Jasa Pengawasan / Manajemen Konstruksi (MK)* (paket bulanan atau *per kunjungan*):\n• Cek kesesuaian pekerjaan tukang dengan gambar kerja & RAB\n• Cek mutu material & titik rawan (struktur, waterproofing, MEP, finishing)\n• Laporan progres tertulis & foto setiap kunjungan\n\nMau saya kirimkan gambaran skemanya Kak?',
+      },
+      {
+        cmd: '/tagih',
+        title: 'Pengingat Termin / Invoice Sopan',
+        desc: 'Untuk follow-up pembayaran termin atau invoice yang jatuh tempo.',
+        text: 'Selamat pagi/siang Pak/Bu [Nama], semoga sehat selalu.\n\nIzin mengingatkan terkait pembayaran *[Termin X / Invoice INV/WA/...]* untuk proyek *[Nama Proyek]* sebesar *Rp [Nominal]* (jatuh tempo [Tanggal]).\n\nPembayaran dapat ditransfer ke:\nBank Central Asia (BCA) · No. Rek: *4020336167*\na.n. Imandika Rinaldy Pasha\n\nMohon berkenan kirim bukti transfer jika sudah dilakukan agar segera kami terbitkan kwitansinya. Terima kasih banyak!',
+      },
+      {
+        cmd: '/bio',
+        title: 'Kirim Link Bio & Layanan Lengkap',
+        desc: 'Bagikan halaman ringkas layanan & konsultasi Widemp Atelier.',
+        text: 'Halo Kak, info layanan lengkap & form konsultasi *Widemp Atelier* (Rumah Tinggal, Interior, Kafe/Kantor/Ruko, & Opsi Pengawasan MK) bisa langsung diakses lewat link ini ya:\n' + bUrl,
+      },
+    ];
   }
 
   function scrubClient(text, p) {
@@ -654,7 +690,9 @@
   function renderKonten() {
     const wp = W(), S = wp.getS();
     const list = S.contents || [];
+    const bUrl = bioUrl();
     const kUrl = konsultasiUrl();
+    const qrs = quickRepliesList();
     const stFilter = wp.UI.cst || '';
     const shown = list.filter((c) => !stFilter || c.status === stFilter);
 
@@ -669,11 +707,20 @@
       + '<button class="btn pri" id="mkNew">+ Ide Konten</button></div>';
 
     h += '<div class="card" style="margin-bottom:12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
-      + '<div style="flex:1;min-width:220px"><b>Link Form Konsultasi Leads (Bio IG / TikTok)</b><div class="small mut">Calon klien isi brief (Rumah / Interior / Kafe-Ruko / Opsi MK) → masuk WA rapi + 1 klik impor ke Pipeline.</div></div>'
-      + '<button class="btn sm pri" id="mkCopyK">Salin Link</button>'
-      + '<a class="btn sm" href="' + wp.esc(kUrl) + '" target="_blank" rel="noopener">Buka Form ↗</a>'
+      + '<div style="flex:1;min-width:220px"><b>Link Bio IG / TikTok (1-Klik di HP)</b><div class="small mut">Pasang link ini di bio IG/TikTok: calon klien langsung dapat menu Konsultasi, WA Langsung, Rumah/Interior, Kafe/Ruko &amp; Opsi MK.</div></div>'
+      + '<button class="btn sm pri" id="mkCopyB">Salin Link Bio</button>'
+      + '<a class="btn sm" href="' + wp.esc(bUrl) + '" target="_blank" rel="noopener">Buka Bio ↗</a>'
+      + '<button class="btn sm" id="mkCopyK">Salin Form Saja</button>'
       + '<button class="btn sm" id="mkImpL">📥 Impor Brief WA</button>'
       + '</div></div>';
+
+    h += '<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">💬 Quick Replies WhatsApp (Siap Pakai 1-Klik)</h3>'
+      + '<p class="small mut" style="margin:0 0 10px">Ketuk <b>Buka WA</b> untuk langsung kirim ke calon klien, atau ketuk <b>Salin</b> lalu tempel sekali ke <i>WhatsApp Business → Fitur Bisnis → Balas Cepat</i> di HP Anda.</p>'
+      + '<div class="list">' + qrs.map((q, idx) => '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+      + '<span style="flex:1;min-width:180px"><b><code>' + wp.esc(q.cmd) + '</code> · ' + wp.esc(q.title) + '</b><br><span class="small mut">' + wp.esc(q.desc) + '</span></span>'
+      + '<button class="btn sm" data-qr-cp="' + idx + '">📋 Salin</button>'
+      + '<button class="btn sm pri" data-qr-wa="' + idx + '">💬 Buka WA</button>'
+      + '</div>').join('') + '</div></div>';
 
     h += '<div class="grid g4" style="margin-bottom:12px">'
       + '<div class="card kpi"><div class="small mut">Total Bank Konten</div><div class="v">' + list.length + '</div></div>'
@@ -706,8 +753,12 @@
     if (el('mkNew')) el('mkNew').onclick = () => openContentForm();
     if (el('mkHook')) el('mkHook').onclick = () => openHookResearchModal();
     if (el('mkBatch')) el('mkBatch').onclick = () => openBatchModal();
+    if (el('mkCopyB')) el('mkCopyB').onclick = () => wp.copyText(bioUrl());
     if (el('mkCopyK')) el('mkCopyK').onclick = () => wp.copyText(konsultasiUrl());
     if (el('mkImpL')) el('mkImpL').onclick = () => openLeadImport();
+    const qrs = quickRepliesList();
+    document.querySelectorAll('[data-qr-cp]').forEach((b) => { b.onclick = () => wp.copyText(qrs[Number(b.dataset.qrCp)].text); });
+    document.querySelectorAll('[data-qr-wa]').forEach((b) => { b.onclick = () => window.open(AI().waUrl('', qrs[Number(b.dataset.qrWa)].text), '_blank', 'noopener'); });
     document.querySelectorAll('[data-cst]').forEach((b) => { b.onclick = () => { wp.UI.cst = b.dataset.cst; wp.render(); }; });
     document.querySelectorAll('[data-copen]').forEach((c) => { c.onclick = () => openContentForm((S.contents || []).find((x) => x.id === c.dataset.copen)); });
     document.querySelectorAll('[data-hv-v]').forEach((b) => { b.onclick = () => harvestFromVisit(S.visits.find((v) => v.id === b.dataset.hvV)); });

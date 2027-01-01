@@ -22,17 +22,25 @@
     return '';
   }
 
+  function bioUrl() {
+    const c = W.cfg();
+    const wa = AI().normalizePhone(c.phone || '082251613598');
+    const base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
+    return base + 'bio/' + (wa && wa !== '6282251613598' ? '?wa=' + wa : '');
+  }
+
   function konsultasiUrl() {
     const c = W.cfg();
     const wa = AI().normalizePhone(c.phone || '082251613598');
     const base = location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
-    return base + 'konsultasi/' + (wa ? '?wa=' + wa : '');
+    return base + 'konsultasi/' + (wa && wa !== '6282251613598' ? '?wa=' + wa : '');
   }
 
   function settingsCard() {
     const ai = AI();
     const key = ai.getKey();
     const mdl = ai.getModel();
+    const bUrl = bioUrl();
     const kUrl = konsultasiUrl();
     return `
     <h2>Asisten AI (Gemini API Gratis)</h2>
@@ -52,13 +60,19 @@
       </div>
       <div class="s" id="aiCfgStat" style="margin-top:6px">${key ? '✓ API Key tersimpan di perangkat ini (' + W.esc(mdl) + ').' : 'Belum diatur — fitur Parse Otomatis (Offline / Tempel Tabel) tetap bisa dipakai tanpa API Key.'}</div>
     </div>
-    <h2>Form Konsultasi Leads (Bio IG / TikTok)</h2>
+    <h2>Link Bio IG / TikTok &amp; Form Konsultasi</h2>
     <div class="card">
-      <div class="s muted">Bagikan link ini di bio Instagram, TikTok, atau balasan WhatsApp agar calon klien mengisi brief terstruktur (Rumah, Interior, Kafe/Ruko, &amp; Opsi MK) yang langsung siap diimpor ke tab <b>Pipeline</b> Widemp Proyek.</div>
-      <input id="aiKonsulUrl" readonly value="${W.esc(kUrl)}" style="margin-top:8px;font-size:12.5px">
+      <div class="s muted"><b>Link Bio Utama (Pasang di Bio IG &amp; TikTok):</b> Tampilan mobile 1-klik berisi tombol Konsultasi, Chat WA Langsung, Rumah/Interior, Kafe/Ruko, dan Opsi Pengawasan MK.</div>
+      <input readonly value="${W.esc(bUrl)}" style="margin-top:6px;font-size:12.5px">
       <div class="actions">
-        <button class="btn sm primary" type="button" data-act="ai-copy-konsul">Salin link konsultasi</button>
-        <a class="btn sm" href="${W.esc(kUrl)}" target="_blank" rel="noopener">Buka form ↗</a>
+        <button class="btn sm primary" type="button" data-act="ai-copy-bio">Salin Link Bio</button>
+        <a class="btn sm" href="${W.esc(bUrl)}" target="_blank" rel="noopener">Buka Bio ↗</a>
+      </div>
+      <div class="s muted" style="margin-top:10px"><b>Link Langsung Form Brief Konsultasi:</b></div>
+      <input id="aiKonsulUrl" readonly value="${W.esc(kUrl)}" style="margin-top:6px;font-size:12.5px">
+      <div class="actions">
+        <button class="btn sm" type="button" data-act="ai-copy-konsul">Salin Link Form</button>
+        <a class="btn sm" href="${W.esc(kUrl)}" target="_blank" rel="noopener">Buka Form ↗</a>
       </div>
     </div>`;
   }
@@ -376,6 +390,12 @@
       } catch (err) {
         if (st) st.innerHTML = '<span style="color:#b3392f">⚠ ' + W.esc(err.message) + '</span>';
       }
+      return true;
+    }
+    if (act === 'ai-copy-bio') {
+      const u = bioUrl();
+      try { await navigator.clipboard.writeText(u); W.toast('✓ Link Bio IG/TikTok tersalin'); }
+      catch (err) { W.toast('Salin manual dari kotak link di atas'); }
       return true;
     }
     if (act === 'ai-copy-konsul') {

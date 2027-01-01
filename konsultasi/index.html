@@ -168,11 +168,18 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--soft);border:1px
   const mkHint = document.getElementById('mkHint');
   const svcBox = document.getElementById('svcBox');
 
-  svcBox.addEventListener('change', () => {
+  function syncSvcUI() {
     svcBox.querySelectorAll('.ch').forEach((el) => el.classList.toggle('on', el.querySelector('input').checked));
-    const v = f.service.value;
-    mkHint.hidden = !/pengawasan/i.test(v);
-  });
+    mkHint.hidden = !/pengawasan/i.test(f.service.value);
+  }
+  const preType = params.get('type');
+  if (preType && [...f.btype.options].some((o) => o.value === preType)) f.btype.value = preType;
+  const preSvc = params.get('svc');
+  if (preSvc) {
+    const rad = [...f.querySelectorAll('input[name="service"]')].find((r) => r.value.toLowerCase() === preSvc.toLowerCase());
+    if (rad) { rad.checked = true; syncSvcUI(); }
+  }
+  svcBox.addEventListener('change', syncSvcUI);
 
   function estValue(budget) {
     if (budget.includes('< Rp 100')) return 75000000;
