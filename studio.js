@@ -98,6 +98,7 @@
       ${TPL.perM2 && Number(q.area) ? `<div class="s muted">± ${rp(Math.round(T.total / q.area))} / m²</div>` : ''}</div>
     <div class="actions">
       <button class="btn primary" data-act="s-pdf" data-k="q" data-m="dl" data-id="${q.id}">Unduh PDF</button>
+      <button class="btn" data-act="ai-wa-quote" data-id="${q.id}">💬 Kirim WA</button>
       ${canShare ? `<button class="btn" data-act="s-pdf" data-k="q" data-m="share" data-id="${q.id}">Bagikan</button>` : ''}
       ${W.DS.isConnected() ? `<button class="btn" data-act="s-pdf" data-k="q" data-m="drive" data-id="${q.id}">Simpan ke Drive</button>` : ''}</div>
     <div class="card"><div class="s muted" style="margin-bottom:6px">Status penawaran</div>

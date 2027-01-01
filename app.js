@@ -583,6 +583,7 @@
     </div>
     <div class="kquick">
       <button class="pri" data-act="daily"><i>＋</i><span>Transaksi Baru</span></button>
+      <button data-act="ai-smart-tx"><i>✨</i><span>Catat Cepat AI</span></button>
       <button data-act="new-invoice"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></svg><span>Buat Invoice</span></button>
       <button data-act="k-payliab">${ICON.wallet}<span>Bayar Hutang</span></button>
       <button data-act="k-nav" data-k="piutang">${ICON.up}<span>Terima Pembayaran</span></button>
@@ -646,7 +647,7 @@
     of('project').filter((p) => p.status !== 'batal').forEach((p) => C.projectSummary(p, terms.filter((t) => t.projectId === p.id), txs).sched.forEach((t) => {
       if (t.remaining <= 0) return; t.billed ? tb += t.remaining : tu += t.remaining; const od = t.billed && t.dueDate && t.dueDate < today; if (od) late += t.remaining;
       rows += `<div class="kdue"><span class="kdue-i">${ICON.up}</span><div class="grow click" data-act="open-project" data-id="${p.id}"><b>${esc(p.name)} · ${esc(t.label)}</b><span>${t.billed ? (od ? '<span class="badge late">Terlambat</span>' : '<span class="badge bill">Sudah ditagih</span>') : '<span class="badge">Belum ditagih</span>'}${t.dueDate ? ' · jatuh tempo ' + fmtDate(t.dueDate) : ''}</span></div>
-        <div class="kdue-r"><b class="hv">${rp(t.remaining)}</b><div class="kbtns">${t.billed ? '' : `<button class="btn sm" data-act="new-invoice" data-term="${t.id}" data-project="${p.id}">Buat invoice</button>`}<button class="btn sm primary" data-act="pay-term" data-id="${t.id}">Terima bayar</button></div></div></div>`; }));
+        <div class="kdue-r"><b class="hv">${rp(t.remaining)}</b><div class="kbtns"><button class="btn sm" data-act="ai-wa-piutang" data-term="${t.id}" data-project="${p.id}" title="Kirim pengingat via WhatsApp">💬 WA</button>${t.billed ? '' : `<button class="btn sm" data-act="new-invoice" data-term="${t.id}" data-project="${p.id}">Buat invoice</button>`}<button class="btn sm primary" data-act="pay-term" data-id="${t.id}">Terima bayar</button></div></div></div>`; }));
     return `<div class="ptitle"><div class="tx"><div class="kcrumb">Keuangan <span>/</span> Piutang</div><h1>Piutang Klien</h1><p>Termin yang belum lunas. Buat invoice atau catat pembayaran langsung dari sini.</p></div></div>
       <div class="kkpi k3"><div class="kk main"><div><span class="kk-l">Total piutang</span><b class="hv">${rp(tb + tu)}</b></div></div><div class="kk"><div><span class="kk-l">Sudah ditagih</span><b class="hv">${rp(tb)}</b>${late ? `<span class="kd dn">${rp(late)} terlambat</span>` : ''}</div></div><div class="kk"><div><span class="kk-l">Belum ditagih</span><b class="hv">${rp(tu)}</b></div></div></div>
       <section class="kpanel">${rows || '<div class="empty">Semua termin sudah lunas.</div>'}</section>`;
@@ -676,7 +677,7 @@
     s.innerHTML = `<a class="ks-brand" href="#" data-act="go-dash"><img src="assets/logo-mark.png" alt=""><span><b>WIDEMP</b><small>STUDIO</small></span></a>
       <nav>${ext('ringkasan', '⌂', 'Studio')}${ext('proyek', '▱', 'Proyek')}${ext('visit', '◎', 'Site Visit')}${ext('jadwal', '▤', 'Jadwal & Gantt')}
       <div class="ks-g open"><div class="ks-gh"><span class="ic">▣</span>Keuangan<span class="chev">⌃</span></div>${SIDEK.map(([k, l, ic]) => `<button class="ks-s${n === k ? ' on' : ''}" data-act="k-nav" data-k="${k}"><span class="ic">${ic}</span>${l}</button>`).join('')}</div>
-      ${ext('pengawasan', '✓', 'Pengawasan')}<button class="ks-a${ui.tab === 'data' ? ' on' : ''}" data-act="k-nav" data-k="data"><span class="ic">⚙</span>Data &amp; Pengaturan</button></nav>
+      ${ext('pengawasan', '✓', 'Pengawasan')}${ext('konten', '▶', 'Konten &amp; Marketing')}<button class="ks-a${ui.tab === 'data' ? ' on' : ''}" data-act="k-nav" data-k="data"><span class="ic">⚙</span>Data &amp; Pengaturan</button></nav>
       <div class="ks-card"><span>▤</span><b>Laporan ${monthName(C.monthKey(C.isoDate(pm)))}</b><small>sudah bisa dibuat</small><button data-act="cash-report">Lihat Laporan →</button></div>`;
   }
   function kNav(k) {
@@ -859,7 +860,7 @@
       <select id="fProj" aria-label="Proyek"><option value="">Semua proyek</option><option value="-" ${ui.proj === '-' ? 'selected' : ''}>Tanpa proyek (kantor)</option>${of('project').map((p) => opt(p.id, p.name, ui.proj === p.id)).join('')}</select>
       <input type="search" id="fQ" placeholder="Cari…" value="${esc(ui.q)}">
     </div>
-    <div class="actions" style="margin-top:0"><button class="btn primary" data-act="daily">+ Catat transaksi harian</button><button class="btn" data-act="cash-report">Cetak laporan kas</button></div>
+    <div class="actions" style="margin-top:0"><button class="btn primary" data-act="daily">+ Catat transaksi harian</button><button class="btn" data-act="ai-smart-tx">✨ Catat Cepat (AI / WA)</button><button class="btn" data-act="cash-report">Cetak laporan kas</button></div>
     <div class="grid"><div class="stat"><div class="l">Masuk</div><div class="v in">${rp(inn)}</div></div><div class="stat"><div class="l">Keluar</div><div class="v out">${rp(out)}</div></div></div>
     <div style="margin-top:12px">${txs.length ? dayGroups(txs) : '<div class="card empty">Tidak ada transaksi pada filter ini.</div>'}</div>
     <div class="muted" style="font-size:12px;margin-bottom:16px">Akun bertanda “pribadi” atau “arsip” tidak dihitung di total dan saldo.</div>
@@ -890,6 +891,7 @@
       <label>Catatan bawaan invoice</label><textarea id="bNotes" rows="3">${esc(c.invNotes)}</textarea>
       <div class="actions"><button class="btn sm primary" data-act="save-docset">Simpan</button></div></div>
     ${window.Studio ? window.Studio.settingsCard() : ''}
+    ${window.WidempAIKeu ? window.WidempAIKeu.settingsCard() : ''}
     <h2>Akun kas</h2><div class="card">${accs.map((a) => `
       <div class="row click" data-act="edit-account" data-id="${a.id}"><div class="grow"><div class="t">${esc(a.name)}${scopeBadge(a)}</div><div class="s">Saldo awal ${rp(a.opening)}</div></div><div class="amt">${rp(a.balance)}</div></div>`).join('')}
       <div class="actions"><button class="btn sm" data-act="new-account">+ Tambah akun</button></div></div>
@@ -1364,7 +1366,7 @@
       case 'drive-connect': driveConnect(); break;
       case 'drive-off': DS.disconnect(); render(); toast('Terputus dari Drive (data lokal tetap ada)'); break;
       case 'export': exportJson(); break;
-      default: if (window.CostFee && a.startsWith('cf-')) await window.CostFee.click(a, el, e); else if (window.Studio) await window.Studio.click(a, el, e);
+      default: if (window.WidempAIKeu && a.startsWith('ai-')) await window.WidempAIKeu.click(a, el, e); else if (window.CostFee && a.startsWith('cf-')) await window.CostFee.click(a, el, e); else if (window.Studio) await window.Studio.click(a, el, e);
     }
   });
   document.addEventListener('input', (e) => {
@@ -1593,6 +1595,7 @@
         <div class="s muted" style="padding-top:6px;font-style:italic">${esc(C.terbilang(amt))}</div></div>
       <div class="actions">
         <button class="btn primary" type="button" data-act="pdf-dl" data-id="${r.id}">Unduh PDF</button>
+        <button class="btn" type="button" data-act="ai-wa-doc" data-id="${r.id}">💬 Kirim WA</button>
         ${canShare ? `<button class="btn" type="button" data-act="pdf-share" data-id="${r.id}">Bagikan</button>` : ''}
         ${DS.isConnected() ? `<button class="btn" type="button" data-act="pdf-drive" data-id="${r.id}">Simpan ke Drive</button>` : ''}</div>
       <div class="actions"><button class="btn sm" type="button" data-act="edit-doc" data-id="${r.id}">Ubah</button><button class="btn sm danger" type="button" data-act="del-doc" data-id="${r.id}">Hapus</button><button class="btn sm" type="button" data-act="close">Tutup</button></div>
@@ -1965,6 +1968,7 @@
   if (window.CostFee) window.CostFee.init({ R, ui, of, byId, save, del, cfg, bizInfo, openSheet, closeSheet, toast, render, esc, fmtDate, opt, head, foot, fmtMoneyInput, PDFF, DS, txRow, pmData, pmUrl, accountOptions, receiptForm, projectForm,
     async ensureCat(kind, name) { const c = cfg(), list = cats(kind); if (list.includes(name)) return; const cc = Object.assign({}, c.cats || { in: cats('in'), out: cats('out') }); cc[kind] = list.concat([name]); await save('config', Object.assign({}, R.get('config') || {}, { id: 'config', cats: cc })); } });
   if (window.Studio) window.Studio.init({ R, ui, of, byId, save, del, cfg, bizInfo, openSheet, closeSheet, toast, render, esc, fmtDate, opt, head, foot, fmtMoneyInput, PDFF, DS, vSettings });
+  if (window.WidempAIKeu) window.WidempAIKeu.init({ R, ui, of, byId, save, saveMany, cfg, bizInfo, cats, openSheet, closeSheet, toast, render, esc, fmtDate, opt, head, fmtMoneyInput, C });
 
   /* ---------------- Mulai ---------------- */
   (async function init() {

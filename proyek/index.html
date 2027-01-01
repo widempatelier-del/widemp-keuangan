@@ -426,6 +426,8 @@ input[type=range]{accent-color:#8b5e3f;width:100%;height:28px;padding:0!importan
   </div>
 </div>
 <div id="modals"></div>
+<script src="../ai-helper.js"></script>
+<script src="widemp-ai-proyek.js"></script>
 <script id="appjs">
 (function(){
 'use strict';
@@ -456,11 +458,11 @@ function loadState(){
 S=null;
 if(!S){const c=lsGet('widemp_pm_cache');if(c){try{S=JSON.parse(c)}catch(e){}}}
 if(!S)S=seed();
-['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio','visits'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio','visits','contents'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
 
 /* ========== penyimpanan lokal + sinkron Google Drive (login sama dengan aplikasi keuangan) ========== */
 let mode='ready';
-const COLS=['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio','visits'];
+const COLS=['team','projects','tasks','docs','rab','vendors','pos','terms','reports','times','timers','chats','insp','defects','workers','att','kasbon','payrolls','leads','concepts','materials','prod','studio','visits','contents'];
 function setSync(cls,txt){const d=$('#sdot'),t=$('#stxt');if(d)d.className='dot '+cls;if(t)t.textContent=txt}
 let syncT=null;
 function save(msg){
@@ -866,8 +868,8 @@ const VIEWS=[
  ['jadwal','Jadwal & Gantt'],['lapangan','Laporan Lapangan'],['kunjungan','Kunjungan Pengawasan'],['pengawasan','Pengawasan'],
  ['rab','RAB & Biaya'],['costfee','Cost & Fee'],['gaji','Gaji Tukang'],
  ['tugas','Tugas Tim'],['waktu','Tim & Kapasitas'],['diskusi','Diskusi Proyek'],
- ['laporan','Laporan & Cetak'],['pengaturan','Pengaturan']];
-const NAVG=[['ringkasan'],['proyek'],['visit'],['gaji'],['Per proyek','jadwal',['jadwal','kunjungan','pengawasan','lapangan','rab','costfee','dokumen']],['Studio','pipeline',['selesai','pipeline','vendor','laporan']],['Dibekukan','more',['konsep','material','persetujuan','produksi','po','tugas','waktu','diskusi']],['pengaturan']];
+ ['laporan','Laporan & Cetak'],['konten','Konten & Marketing'],['pengaturan','Pengaturan']];
+const NAVG=[['ringkasan'],['proyek'],['visit'],['gaji'],['Per proyek','jadwal',['jadwal','kunjungan','pengawasan','lapangan','rab','costfee','dokumen']],['Studio','pipeline',['selesai','pipeline','konten','vendor','laporan']],['Dibekukan','more',['konsep','material','persetujuan','produksi','po','tugas','waktu','diskusi']],['pengaturan']];
 const PTABS=[['jadwal','Jadwal & Progres'],['kunjungan','Site Visit'],['pengawasan','Mutu & Temuan'],['lapangan','Laporan Harian'],['rab','Biaya & RAB'],['costfee','Cost & Fee'],['dokumen','Dokumen']];
 const vLabel=k=>(VIEWS.find(v=>v[0]===k)||['',''])[1];
 const EMBED=document.documentElement.classList.contains('embed');const ICO={"kunjungan": "<path d=\"M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z\"/><path d=\"M9.5 11l1.8 1.8L15 9\"/>","costfee": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 7v10M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2.1-.5-2.6-1.5\"/>","ringkasan": "<path d=\"M4 11l8-6 8 6v9H4z\"/><path d=\"M10 20v-5h4v5\"/>", "jadwal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4M7 14h5M7 17h9\"/>", "tugas": "<path d=\"M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2\"/>", "dokumen": "<path d=\"M7 3h7l5 5v13H7z\"/><path d=\"M14 3v5h5M10 13h6M10 17h6\"/>", "persetujuan": "<path d=\"M4 20l4-1 11-11-3-3L5 16z\"/><path d=\"M14 6l3 3M4 20h16\"/>", "rab": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h8\"/>", "vendor": "<path d=\"M3 20h18M5 20V9l7-5 7 5v11\"/><path d=\"M9 20v-6h6v6\"/>", "po": "<path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2z\"/><path d=\"M9 8h6M9 12h6M9 16h3\"/>", "lapangan": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5\"/>", "gaji": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6\"/>", "pengawasan": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M16 16l5 5M8.5 11l2 2 3.5-4\"/>", "waktu": "<circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6\"/>", "diskusi": "<path d=\"M4 5h16v11H9l-5 4z\"/><path d=\"M8 9h8M8 12h5\"/>", "laporan": "<path d=\"M6 9V3h12v6M6 18H4v-7a2 2 0 012-2h12a2 2 0 012 2v7h-2\"/><path d=\"M7 14h10v7H7z\"/>", "pengaturan": "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.9 1.2V21a2 2 0 11-4 0v-.1A1.7 1.7 0 008.1 19.4l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 004.6 14H4a2 2 0 110-4h.1A1.7 1.7 0 005.6 8.1l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 0011 4.1V4a2 2 0 114 0v.1a1.7 1.7 0 002.9 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 001.2 2.9H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z\"/>", "more": "<circle cx=\"5\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"19\" cy=\"12\" r=\"1.6\"/>", "proyek": "<path d=\"M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z\"/>", "selesai": "<path d=\"M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z\"/><path d=\"M9 14l2 2 4-4\"/>", "pipeline": "<path d=\"M3 5h18l-7 8v6l-4-2v-4z\"/>", "konsep": "<path d=\"M12 3l9 5-9 5-9-5z\"/><path d=\"M3 13l9 5 9-5\"/>", "material": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>", "produksi": "<rect x=\"3\" y=\"6\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3 11h18M8 6V4h8v2M7 15h3\"/>", "plus": "<path d=\"M12 5v14M5 12h14\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "studio": "<path d=\"M4 11l8-6 8 6v9H4z\"/><path d=\"M10 20v-5h4v5\"/>"};const svgI=k=>'<svg viewBox="0 0 24 24">'+(ICO[k]||ICO.ringkasan)+'</svg>';ICO.visit=ICO.kunjungan;const BNAV=['ringkasan','proyek','visit','gaji'];
@@ -888,7 +890,7 @@ function render(){
   $('#psel').innerHTML=S.projects.length?['Berjalan','Ditunda','Selesai'].map(st=>{const l=S.projects.filter(p=>(p.status||'Berjalan')===st);return l.length?'<optgroup label="'+st+'">'+l.map(p=>'<option value="'+p.id+'"'+(p.id===PID?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</optgroup>':''}).join(''):'<option>Belum ada proyek</option>';
   finBadge();
   const fn=R[V]||R.ringkasan;
-  const needP=!['ringkasan','visit','vendor','pengaturan','waktu','laporan','gaji','proyek','selesai','pipeline','produksi'].includes(V);
+  const needP=!['ringkasan','visit','vendor','pengaturan','waktu','laporan','gaji','proyek','selesai','pipeline','produksi','konten'].includes(V);
   if(needP&&!P()){$('#view').innerHTML='<div class="card empty">Belum ada proyek. <br><br><button class="btn pri" onclick="WP.newProject()">+ Buat proyek pertama</button></div>';return}
   const syncBanner=clientId()&&needLogin?'<div class="card" style="border:2px solid '+((+S.savedAt||0)>(+(lsGet('widemp_pm_synced')||0))?'var(--bad)':'var(--warn)')+';display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>'+((+S.savedAt||0)>(+(lsGet('widemp_pm_synced')||0))?'⚠ Ada perubahan di perangkat ini yang belum tersimpan ke Google Drive':'Sambungkan Google untuk menerima data terbaru dari perangkat lain')+'</b><div class="small mut">Login berlaku ±1 jam dan dipakai bersama aplikasi keuangan.</div></div><button class="btn pri" onclick="WP.sync()">🔄 Sambungkan Google</button></div>':'';
   $('#view').innerHTML=syncBanner+fn();
@@ -1023,7 +1025,7 @@ R.pipeline=()=>{
   const L=S.leads||[],t=today(),open=L.filter(l=>!/Deal|Gagal/.test(l.stage)),val=open.reduce((s,l)=>s+(+l.value||0),0);
   const won=L.filter(l=>l.stage==='Deal').length,lost=L.filter(l=>l.stage==='Gagal').length,rate=won+lost?Math.round(won/(won+lost)*100):0;
   const fs=UI.lstage||'aktif',list=L.filter(l=>fs==='aktif'?!/Deal|Gagal/.test(l.stage):fs==='semua'?true:l.stage===fs).sort((a,b)=>(a.follow||'9')<(b.follow||'9')?-1:1);
-  let h='<div class="hd"><h2>Pipeline Calon Klien</h2><span class="sp"></span><button class="btn pri" id="lnew">+ Calon klien</button></div>';
+  let h='<div class="hd"><h2>Pipeline Calon Klien</h2><span class="sp"></span><button class="btn" id="limp">📥 Impor Brief WA</button><button class="btn pri" id="lnew">+ Calon klien</button></div>';
   h+='<div class="grid g4" style="margin-bottom:12px">'+kpi('Calon klien aktif',open.length,'')+kpi('Potensi nilai',rpS(val),'ok')+kpi('Follow-up terlambat',open.filter(l=>l.follow&&l.follow<t).length,open.some(l=>l.follow&&l.follow<t)?'bad':'')+kpi('Tingkat deal',rate+'%','',won+' deal · '+lost+' gagal')+'</div>';
   h+='<div class="st-chips">'+[['aktif','Aktif']].concat(STAGES.map(s=>[s,s])).concat([['semua','Semua']]).map(([k,l])=>'<button class="chip'+(fs===k?' on':'')+'" data-ls="'+k+'">'+l+' <small>'+(k==='aktif'?open.length:k==='semua'?L.length:L.filter(x=>x.stage===k).length)+'</small></button>').join('')+'</div>';
   h+='<div class="st-leads">'+(list.length?list.map((l,i)=>'<div class="card st-lead wd-in" style="--i:'+i+'" data-lead="'+l.id+'"><div style="display:flex;gap:8px;align-items:center"><b style="flex:1">'+esc(l.name)+'</b><span class="tag '+(l.stage==='Deal'?'ok':l.stage==='Gagal'?'bad':'')+'">'+esc(l.stage)+'</span></div>'+
@@ -1031,11 +1033,13 @@ R.pipeline=()=>{
     '<div class="st-steps">'+STAGES.slice(0,5).map((s,k)=>'<i class="'+(STAGES.indexOf(l.stage)>=k&&l.stage!=='Gagal'?'on':'')+'"></i>').join('')+'</div>'+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><b>'+(l.value?rpS(+l.value):'-')+'</b>'+(l.follow?'<span class="tag '+(l.follow<t&&!/Deal|Gagal/.test(l.stage)?'bad':'warn')+'">Follow-up '+fD(l.follow)+'</span>':'')+'<span class="sp" style="flex:1"></span>'+
     (l.phone?'<a class="btn sm" href="https://wa.me/'+String(l.phone).replace(/\D/g,'').replace(/^0/,'62')+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">WA</a>':'')+
-    (!/Deal|Gagal/.test(l.stage)?'<button class="btn sm" data-lnext="'+l.id+'">Tahap berikutnya ›</button>':'')+(l.stage==='Deal'&&!l.pid?'<button class="btn sm pri" data-lconv="'+l.id+'">Jadikan proyek</button>':'')+(l.pid&&proj(l.pid)?'<span class="small mut">→ '+esc(proj(l.pid).name)+'</span>':'')+'</div>'+
+    (!/Deal|Gagal/.test(l.stage)?'<button class="btn sm" data-lmk="'+l.id+'" title="Kirim penawaran opsi Jasa Pengawasan / MK">Opsi MK</button><button class="btn sm" data-lnext="'+l.id+'">Tahap berikutnya ›</button>':'')+(l.stage==='Deal'&&!l.pid?'<button class="btn sm pri" data-lconv="'+l.id+'">Jadikan proyek</button>':'')+(l.pid&&proj(l.pid)?'<span class="small mut">→ '+esc(proj(l.pid).name)+'</span>':'')+'</div>'+
     (l.note?'<div class="small" style="margin-top:6px">'+esc(l.note)+'</div>':'')+'</div>').join(''):'<div class="card empty">Belum ada calon klien di sini. Ketuk “+ Calon klien”.</div>')+'</div>';
   return h};
 AFTER.pipeline=()=>{
   $('#lnew').onclick=()=>leadForm();
+  if($('#limp'))$('#limp').onclick=()=>window.WidempAIProyek&&window.WidempAIProyek.openLeadImport();
+  $$('[data-lmk]').forEach(b=>b.onclick=()=>window.WidempAIProyek&&window.WidempAIProyek.openOpsiMkWa(S.leads.find(x=>x.id===b.dataset.lmk)));
   $$('[data-ls]').forEach(b=>b.onclick=()=>{UI.lstage=b.dataset.ls;render()});
   $$('[data-lead]').forEach(c=>c.onclick=e=>{if(e.target.closest('button,a'))return;leadForm(S.leads.find(l=>l.id===c.dataset.lead))});
   $$('[data-lnext]').forEach(b=>b.onclick=()=>{const l=S.leads.find(x=>x.id===b.dataset.lnext),i=STAGES.indexOf(l.stage);l.stage=STAGES[Math.min(4,i+1)];l.upd=Date.now();save('Tahap: '+l.stage)});
@@ -1560,17 +1564,18 @@ function startVisit(p){if(!p)return;PID=p.id;lsSet('widemp_pid',PID);const L=vis
   const v={id:uid(),pid:p.id,no:(prev?prev.no:0)+1,date:today(),tin:String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),tout:'',weather:'Cerah',workers:'',mandor:prev?prev.mandor||'':'',stages:prev?(prev.stages||[]).slice():['Umum & K3'],check:[],work:'',prog:'',finds:[],instr:'',next:'',photos:[],follow:[],status:'draft',billable:!!(pl.count||pl.rate),by:me(),at:Date.now()};
   visitForm(v,true)}
 R.visit=()=>{const act=S.projects.filter(p=>(p.status||'Berjalan')==='Berjalan'),t=today();
-  let h='<div class="hd"><h2>Site Visit</h2></div><p class="small mut" style="margin:-4px 0 12px">Pilih proyek yang sedang Anda kunjungi. Satu formulir untuk foto, catatan, progres, temuan, absensi tukang, dan tanda tangan.</p>';
+  let h='<div class="hd"><h2>Site Visit</h2><span class="sp"></span><button class="btn" id="svAi">✨ Catat Cepat (AI / Voice)</button></div><p class="small mut" style="margin:-4px 0 12px">Pilih proyek yang sedang Anda kunjungi. Satu formulir untuk foto, catatan, progres, temuan, absensi tukang, dan tanda tangan.</p>';
   if(!act.length)return h+'<div class="card empty">Belum ada proyek berjalan.</div>';
   h+='<div class="svgrid">'+act.map(p=>{const L=vis(p.id),done=L.filter(v=>v.status==='selesai'),last=done[done.length-1],dr=L.find(v=>v.status!=='selesai'),od=S.defects.filter(d=>d.pid===p.id&&d.status!=='Ditutup').length,pl=vPlan(p),nx=(pl.count||pl.rate||(last&&last.next))?vNext(p):'';
     return '<button type="button" class="card svcard" data-svp="'+p.id+'"><b>'+esc(p.name)+'</b><div class="small mut">'+esc([p.client,p.location].filter(Boolean).join(' · ')||p.service||'')+'</div><div class="small" style="margin-top:6px">'+(last?'Terakhir: '+fD(last.date):'Belum pernah dikunjungi')+(nx?' · berikutnya '+fD(nx)+(nx<t?' <b style="color:var(--bad)">(terlewat)</b>':''):'')+'</div><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+(dr?'<span class="tag warn">Draf #'+dr.no+' – lanjutkan</span>':'<span class="tag acc">+ Mulai kunjungan</span>')+(od?'<span class="tag bad">'+od+' temuan terbuka</span>':'')+'</div></button>'}).join('')+'</div>';
   const rec=S.visits.filter(v=>v.status==='selesai'&&proj(v.pid)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.doneAt||0)-(a.doneAt||0)).slice(0,8);
-  if(rec.length)h+='<h3 style="margin:18px 0 8px">Kunjungan terakhir</h3><div class="card"><div class="list">'+rec.map(v=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:170px"><b>'+esc(proj(v.pid).name)+'</b> · #'+v.no+'<br><span class="small mut">'+fD(v.date)+(v.prog?' · progres '+v.prog+'%':'')+'</span></span><button class="btn sm" data-vopen="'+v.id+'">Lihat</button><button class="btn sm pri" data-vpdf="'+v.id+'">PDF</button><button class="btn sm" data-vwa="'+v.id+'">WA</button></div>').join('')+'</div></div>';
+  if(rec.length)h+='<h3 style="margin:18px 0 8px">Kunjungan terakhir</h3><div class="card"><div class="list">'+rec.map(v=>'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:170px"><b>'+esc(proj(v.pid).name)+'</b> · #'+v.no+'<br><span class="small mut">'+fD(v.date)+(v.prog?' · progres '+v.prog+'%':'')+'</span></span><button class="btn sm" data-vopen="'+v.id+'">Lihat</button><button class="btn sm pri" data-vpdf="'+v.id+'">PDF</button><button class="btn sm" data-vwa="'+v.id+'">WA</button><button class="btn sm" data-vcnt="'+v.id+'" title="Simpan ke Bank Konten">🎬</button></div>').join('')+'</div></div>';
   return h};
-AFTER.visit=()=>{$$('[data-svp]').forEach(b=>b.onclick=()=>startVisit(proj(b.dataset.svp)));
+AFTER.visit=()=>{if($('#svAi'))$('#svAi').onclick=()=>window.WidempAIProyek&&window.WidempAIProyek.openAiFieldNote('visit');$$('[data-svp]').forEach(b=>b.onclick=()=>startVisit(proj(b.dataset.svp)));
   $$('[data-vopen]').forEach(b=>b.onclick=()=>visitForm(S.visits.find(v=>v.id===b.dataset.vopen)));
   $$('[data-vpdf]').forEach(b=>b.onclick=()=>visitPdf(S.visits.find(v=>v.id===b.dataset.vpdf)));
-  $$('[data-vwa]').forEach(b=>b.onclick=()=>visitWa(S.visits.find(v=>v.id===b.dataset.vwa)))};
+  $$('[data-vwa]').forEach(b=>b.onclick=()=>visitWa(S.visits.find(v=>v.id===b.dataset.vwa)));
+  $$('[data-vcnt]').forEach(b=>b.onclick=()=>window.WidempAIProyek&&window.WidempAIProyek.harvestFromVisit(S.visits.find(v=>v.id===b.dataset.vcnt)))};
 R.kunjungan=()=>{
   const p=P(),st=vStat(p),pl=st.pl,fp=FIN?finProj(p):null,nx=vNext(p),draft=st.L.find(v=>v.status!=='selesai');
   let h='<div class="hd"><h2>Kunjungan Pengawasan</h2><span class="sp"></span><button class="btn" id="vSet">⚙ Kontrak kunjungan</button>'+(draft?'<button class="btn pri" data-vopen="'+draft.id+'">Lanjutkan kunjungan #'+draft.no+'</button>':'<button class="btn pri" id="vNew">+ Mulai kunjungan</button>')+'</div>';
@@ -1820,7 +1825,7 @@ function invoice(x){const p=P();const amt=termAmt(x);const no=x.inv||nextNo('INV
 /* ---- Laporan Lapangan ---- */
 R.lapangan=()=>{
   const p=P(),rs=S.reports.filter(r=>r.pid===p.id).sort((a,b)=>a.date<b.date?1:-1);
-  let h='<div class="hd"><h2>Laporan Harian Lapangan</h2><span class="sp"></span><button class="btn pri" id="addLR">+ Laporan hari ini</button></div>';
+  let h='<div class="hd"><h2>Laporan Harian Lapangan</h2><span class="sp"></span><button class="btn" id="aiLR">✨ Catat Cepat (AI / Voice)</button><button class="btn pri" id="addLR">+ Laporan hari ini</button></div>';
   const site=S.docs.filter(d=>d.pid===p.id&&d.forSite);
   if(site.length)h+='<div class="card"><b class="small">Gambar kerja yang berlaku di lapangan (versi terbaru saja):</b><div class="chips" style="margin-top:6px">'+site.map(d=>{const L=d.versions[d.versions.length-1];return '<a class="chip" style="text-decoration:none;color:inherit" '+openAttr((L.file&&(L.file.url||L.file.link))||'#',L.file&&L.file.name)+'>'+esc(d.title)+' · R'+(d.versions.length-1)+'</a>'}).join('')+'</div></div>';
   if(!rs.length)return h+'<div class="card empty">Belum ada laporan. Site manager cukup buka halaman ini di HP, isi cuaca, jumlah pekerja, progres, kendala, dan unggah foto.</div>';
@@ -1836,6 +1841,7 @@ R.lapangan=()=>{
 };
 AFTER.lapangan=()=>{
   $('#addLR').onclick=()=>reportForm();
+  if($('#aiLR'))$('#aiLR').onclick=()=>window.WidempAIProyek&&window.WidempAIProyek.openAiFieldNote('lapangan',P()&&P().id);
   $$('[data-lr]').forEach(b=>b.onclick=()=>reportForm(S.reports.find(r=>r.id===b.dataset.lr)));
   $$('[data-img]').forEach(i=>i.onclick=()=>viewImg(i.dataset.img));
 };
@@ -2444,11 +2450,13 @@ R.pengaturan=()=>{
     '<label class="fld" style="margin-top:10px;max-width:320px"><span>Saya di perangkat ini adalah</span><select id="meSel">'+opt(S.team.map(m=>[m.id,m.name]),me())+'</select></label></div>';
   h+='<div class="card"><div class="hd" style="margin-bottom:6px"><h3>Proyek</h3><span class="sp"></span><button class="btn sm pri" onclick="WP.newProject()">+ Proyek</button></div><div class="list">'+S.projects.map(p=>'<div style="display:flex;gap:8px;align-items:center"><b style="flex:1">'+esc(p.name)+'</b>'+stTag(p.status)+'<button class="btn sm ghost" data-ep="'+p.id+'">Edit / hapus</button></div>').join('')+'</div></div>';
   h+=finCard();
+  if(window.WidempAIProyek)h+=window.WidempAIProyek.aiSettingsCard();
   h+='<div class="card"><h3 style="margin-bottom:6px">Sinkronisasi & cadangan</h3><p class="small mut">'+(clientId()?'Data tersimpan di perangkat ini dan disinkronkan ke Google Drive (folder “Widemp Atelier”, file widemp-proyek.json; file & foto di Widemp Atelier › Foto & Gambar Proyek › nama proyek › jenis) memakai login Google yang sama dengan aplikasi keuangan. '+(lastSync?'Sinkron terakhir: '+fDT(lastSync)+'.':'Belum pernah sinkron.')+' <button class="btn sm" onclick="WP.sync()">⟳ Sinkron sekarang</button>':'Google Drive belum diatur. Buka aplikasi keuangan → menu Data → sambungkan Google Drive, lalu kembali ke sini.')+'</p><div class="mact"><button class="btn" id="bkC">Salin cadangan (JSON)</button><button class="btn" id="bkI">Pulihkan dari cadangan</button></div></div>';
   return h;
 };
 AFTER.pengaturan=()=>{
   finCardBind();
+  if(window.WidempAIProyek)window.WidempAIProyek.bindAiSettings();
   $('#addM').onclick=()=>memForm();
   $$('[data-em]').forEach(b=>b.onclick=()=>memForm(mem(b.dataset.em)));
   $$('[data-ep]').forEach(b=>b.onclick=()=>newProject(proj(b.dataset.ep)));
@@ -2466,7 +2474,10 @@ function memForm(m){const isNew=!m;
   onDelete:isNew||S.team.length<2?null:()=>{S.team=S.team.filter(x=>x!==m);save('Anggota dihapus')},
   onSubmit:v=>{if(isNew)S.team.push(Object.assign({id:'m'+uid()},v));else Object.assign(m,v);save('Tim diperbarui')}})}
 
-window.WP={newProject:()=>newProject(),sync:()=>syncNow(true),restore:()=>restoreForm(),hideMig:()=>{lsSet('wp_mig_hide','1');render()}};
+R.konten=()=>window.WidempAIProyek?window.WidempAIProyek.renderKonten():'<div class="card empty">Modul Konten belum dimuat.</div>';
+AFTER.konten=()=>{if(window.WidempAIProyek)window.WidempAIProyek.afterKonten()};
+ICO.konten='<path d="M4 5h16v12H4z"/><path d="M10 9l5 2.5-5 2.5z"/><path d="M8 21h8"/>';
+window.WP={newProject:()=>newProject(),sync:()=>syncNow(true),restore:()=>restoreForm(),hideMig:()=>{lsSet('wp_mig_hide','1');render()},getS:()=>S,save,render,openModal,toast,P,proj,uid,today,addD,fD,vPlan,me,copyText,esc,curPhase,progOf,go,UI};
 render();
 {const sy=$('#sync');sy.style.cursor='pointer';sy.title='Ketuk untuk sinkron';sy.onclick=()=>syncNow(true);}
 setSync('off',clientId()?(lastSync?'Menyambungkan…':'Ketuk untuk menyambungkan Google Drive'):'Atur Google Drive di aplikasi keuangan');
