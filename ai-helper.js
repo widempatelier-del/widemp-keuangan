@@ -7,11 +7,11 @@
 
   const K_KEY = 'wk_gemini_key';
   const K_MODEL = 'wk_gemini_model';
-  const DEFAULT_MODEL = 'gemini-2.5-flash';
+  const DEFAULT_MODEL = 'gemini-3.5-flash';
   const MODELS = [
-    ['gemini-2.5-flash', 'Gemini 2.5 Flash (Disarankan · Gratis & Cepat)'],
-    ['gemini-3.5-flash', 'Gemini 3.5 Flash'],
-    ['gemini-2.0-flash', 'Gemini 2.0 Flash'],
+    ['gemini-3.5-flash', 'Gemini 3.5 Flash (Disarankan · Gratis & Cepat)'],
+    ['gemini-3.6-flash', 'Gemini 3.6 Flash (Terbaru)'],
+    ['gemini-2.5-flash', 'Gemini 2.5 Flash (Legacy)'],
   ];
 
   function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
